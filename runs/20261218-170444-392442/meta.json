@@ -1,0 +1,38 @@
+{
+  "id": "20261218-170444-392442",
+  "file": "ne_110m_admin_0_countries.dbf",
+  "size": 531808,
+  "checks": [
+    {
+      "kind": "count",
+      "note": "records",
+      "value": "177"
+    },
+    {
+      "kind": "row",
+      "note": "record 1: sovereignty, continent, population",
+      "values": [
+        "Fiji",
+        "Oceania",
+        "889953"
+      ]
+    },
+    {
+      "kind": "row",
+      "note": "record 101: sovereignty, continent, population",
+      "values": [
+        "Bhutan",
+        "Asia",
+        "763092"
+      ]
+    }
+  ],
+  "hints": [
+    "A dBase table. The old browse screen showed one record per line."
+  ],
+  "model": "Nexus Auto",
+  "budget_s": 180,
+  "case": "dbase-countries",
+  "created": "2026-12-18T17:04:44+00:00",
+  "extra": []
+}
