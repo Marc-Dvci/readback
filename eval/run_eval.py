@@ -181,8 +181,14 @@ def main() -> None:
         prev = (
             json.loads(prev_path.read_text(encoding="utf-8"))["meta"]
             if prev_path.exists()
-            else {"model": args.model or "auto", "effort": args.effort, "think_tokens": args.think,
-                  "budget_s": args.budget, "cases": len(rows), "finished": "rescored"}
+            else {
+                "model": args.model or "auto",
+                "effort": args.effort,
+                "think_tokens": args.think,
+                "budget_s": args.budget,
+                "cases": len(rows),
+                "finished": "rescored",
+            }
         )
         write_results(args.label, rows, prev)
         return

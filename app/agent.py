@@ -347,7 +347,7 @@ def feedback(attempt: Attempt, size: int, extra_names: list[str]) -> str:
     head = f"Reader attempt {attempt.n}:"
     if attempt.copied:
         return (
-            f"{head} refused. It writes these check values into the code: {', '.join(attempt.copied)}. "
+            f"{head} refused. It carries values in its code instead of reading them: {', '.join(attempt.copied)}. "
             "Decode them from the bytes instead."
         )
     if not r.ok:

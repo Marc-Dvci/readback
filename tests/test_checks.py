@@ -234,3 +234,27 @@ def test_a_value_a_few_rows_away_says_the_axis_is_shifted() -> None:
     t = signal([0.0, 0.1, 0.2, 0.3, 0.4], [10.0, 20.0, 30.0, 40.0, 50.0])
     r = match(Check("point", x="0.1", y="40.0"), out(t))
     assert not r.matched and "2 rows later: shift the axis" in r.hint
+
+
+@pytest.mark.parametrize(
+    "literal",
+    [
+        'bytes.fromhex("b4a74a96e5393b8e067528005ec47108bd2261")',
+        'b"\\xb4\\xa7\\x4a\\x96\\xe5\\x39\\x3b\\x8e\\x06\\x75\\x28\\x00"',
+        '"QUJDREVGR0hJSktMTU5PUFFSU1RVVldY"',
+    ],
+)
+def test_long_opaque_constants_are_refused(literal: str) -> None:
+    code = f"KEY = {literal}\ndef read(d):\n    return {{}}"
+    assert copied_values(code, [Check("number", value="7")])
+
+
+def test_a_readable_signature_is_allowed() -> None:
+    code = 'MAGIC = b"GC DATA FILE"\ndef read(d):\n    return {"ok": d.startswith(MAGIC)}'
+    assert copied_values(code, [Check("number", value="7")]) == []
+
+
+def test_an_x_between_rows_says_the_step_is_wrong() -> None:
+    t = signal([0.0, 0.5, 1.0, 1.5], [1.0, 2.0, 3.0, 4.0])
+    r = match(Check("point", x="0.70", y="9"), out(t))
+    assert "the step is 0.5 over 4 rows" in r.hint

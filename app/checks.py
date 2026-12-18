@@ -401,6 +401,15 @@ def _point_hint_no_x(
         )
     t, cx = axes[0]
     finite = cx.num[np.isfinite(cx.num)]
+    lo, hi = float(np.min(finite)), float(np.max(finite))
+    if lo <= px.value <= hi:
+        j = int(np.argmin(np.abs(cx.num - px.value)))
+        step = float(np.median(np.abs(np.diff(finite)))) if len(finite) > 1 else 0.0
+        return (
+            f"no row of the axis column {cx.name!r} (table {t.name!r}) is within the printed precision of "
+            f"x={check.x}: the nearest is row {j} = {cx.num[j]:.8g}, and the step is {step:.6g} over {len(finite)} "
+            "rows. The step or the number of samples is probably wrong."
+        )
     return (
         f"x={check.x} is outside the axis column {cx.name!r} (table {t.name!r}), which runs from "
         f"{finite[0]:.8g} to {finite[-1]:.8g} over {len(finite)} rows (check the axis start, step and units)"
@@ -586,7 +595,33 @@ def copied_values(code: str, checks: list[Check]) -> list[str]:
             nw = norm(w)
             if len(nw) >= 4 and any(nw in s for s in texts):
                 found.append(w)
+    found.extend(opaque_constants(tree))
     return found
+
+
+_HEX_BLOB = re.compile(r"(?:[0-9a-fA-F]{2}[\s:]?){12,}")
+_B64_BLOB = re.compile(r"[A-Za-z0-9+/]{24,}={0,2}")
+OPAQUE_BYTES = 12
+
+
+def opaque_constants(tree: ast.AST) -> list[str]:
+    """Long byte, hex or base64 constants: a reader has no need for them, and they can carry the user's values in
+    disguise (for example an XOR key that turns any bytes into the expected text)."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Constant):
+            continue
+        v = node.value
+        if isinstance(v, bytes) and len(v) >= OPAQUE_BYTES and not _plain_magic(v):
+            found.append(f"a {len(v)}-byte constant")
+        elif isinstance(v, str) and (_HEX_BLOB.fullmatch(v.strip()) or _B64_BLOB.fullmatch(v.strip())):
+            found.append(f"an encoded constant of {len(v.strip())} characters")
+    return found
+
+
+def _plain_magic(v: bytes) -> bool:
+    """Readable signatures such as b"GC DATA FILE" are allowed: they name a format, they carry no values."""
+    return all(32 <= b < 127 for b in v)
 
 
 def summarize_table_shapes(out: ReaderOutput) -> list[tuple[str, int, tuple[str, ...]]]:
