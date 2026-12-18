@@ -69,6 +69,22 @@ def candidates(out: ReaderOutput) -> list[tuple[str, np.ndarray]]:
     for name, parts in by_name.items():
         if len(parts) > 1:
             cands.append((f"*.{name} joined", np.concatenate(parts)))
+    # Long tables: one row per sample with a small grouping column (a channel or lead number). Split each other
+    # column by that group, keeping row order, so it compares with one reference series per channel.
+    for t in out.tables:
+        nums = t.numeric_columns()
+        for g in nums:
+            finite = g.num[np.isfinite(g.num)]
+            if len(finite) != len(g.num) or not len(finite) or not np.all(finite == np.round(finite)):
+                continue
+            groups = np.unique(finite)
+            if not 2 <= len(groups) <= 16:
+                continue
+            for c in nums:
+                if c is g or len(c.num) != len(g.num):
+                    continue
+                for u in groups:
+                    cands.append((f"{t.name}.{c.name} where {g.name}={u:g}", c.num[g.num == u]))
     return cands
 
 

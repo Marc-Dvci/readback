@@ -61,3 +61,15 @@ def test_per_sweep_tables_are_joined_by_column_name(tmp_path: Path) -> None:
     out = ReaderOutput(tables=[Table(f"sweep{i}", [Column("pA", True, num=ref[i * 3 : i * 3 + 3])]) for i in range(2)])
     n, where = match_series(ref, out)
     assert n == 6 and where == "*.pA joined"
+
+
+def test_long_tables_are_split_by_their_channel_column() -> None:
+    import numpy as np
+
+    from app.output import Column, ReaderOutput, Table
+
+    ch0, ch1 = np.arange(5, dtype=float), np.arange(5, dtype=float) * 10
+    channel = np.array([0, 1] * 5, dtype=float)
+    value = np.ravel(np.column_stack([ch0, ch1]))
+    out = ReaderOutput(tables=[Table("t", [Column("channel", True, num=channel), Column("v", True, num=value)])])
+    assert match_series(ch1, out)[0] == 5
