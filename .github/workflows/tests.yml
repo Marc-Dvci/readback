@@ -25,6 +25,8 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           npm ci --prefix tools/ksc --no-audit --no-fund
+          npm ci --prefix tests/e2e --no-audit --no-fund
+          python -m playwright install --with-deps chromium
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy

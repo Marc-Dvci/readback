@@ -332,10 +332,10 @@ const handlers = {
     const div = document.createElement("div");
     div.className = "turn live";
     const title = ev.phase === "ksy" ? "Kaitai spec" : `Turn ${ev.n}`;
-    div.innerHTML = `<div class="turn-head"><span><b>${title}</b> <span class="who">writing…</span></span><span class="speed"></span></div><pre class="stream"></pre>`;
+    div.innerHTML = `<div class="turn-head"><span><b>${title}</b> <span class="who">writing…</span></span><span class="speed"></span></div><pre class="stream" tabindex="0"></pre>`;
     $("log").prepend(div);
     run.turns[ev.n] = div;
-    setVerdict("running", `Turn ${ev.n}`, null);
+    if (!run.verdict) setVerdict("running", `Turn ${ev.n}`, null);
   },
   token(ev, run) {
     const div = run.turns[ev.n];
@@ -408,6 +408,7 @@ const handlers = {
   },
   verdict(ev, run) {
     run.done = true;
+    run.verdict = ev;
     stopTimer();
     for (const d of Object.values(run.turns)) d.classList.remove("live");
     const label = ev.verified ? "VERIFIED" : "CANNOT VERIFY";

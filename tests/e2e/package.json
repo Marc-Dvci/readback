@@ -1,0 +1,8 @@
+{
+  "name": "readback-e2e",
+  "private": true,
+  "description": "axe-core for the accessibility check in the browser tests.",
+  "dependencies": {
+    "axe-core": "4.14.1"
+  }
+}
