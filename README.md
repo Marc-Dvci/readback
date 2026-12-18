@@ -73,14 +73,15 @@ model.
 
 1. **Byte scan.** Plain code reads the file first: embedded text, where the user's values are stored as plain
    numbers, and which sample type (float64, interleaved int16, ...) gives a smooth series in each data region.
-2. **The loop.** The model on Fireworks Ultra-fast, through Nexus, sends three kinds of block: a probe (hex dumps, typed views),
-   a script (analysis code run on the bytes), or a complete reader. Turns are fast, with reasoning off; on the second
+2. **The loop.** The model on Fireworks Ultra-fast, called with a Nexus key, sends three kinds of block: a probe
+   (hex dumps, typed views), a script (analysis code run on the bytes), or a complete reader. Turns are fast, with reasoning off; on the second
    turn and whenever progress stalls, the model thinks for a bounded budget of about 4,000 tokens first.
 3. **The sandbox.** Every script and reader runs in a fresh Python process: only standard-library parsing modules,
    an audit hook that blocks files, network and processes, a time limit, and a record of which bytes the reader read
    (the hex map lights up).
 4. **The checks.** Each value the user typed is matched at its printed precision (`820.383` matches anything within
-   half a unit of the last digit), by value, whatever the model names its columns. Points must sit on a real axis.
+   half a unit of the last digit), by value, whatever the model names its columns. Points must sit on a real axis,
+   and a column must not hold two channels row after row (a reader that did matched every point at the right times).
    When a check fails, the hint says why: the value is a few rows away, every point differs by one factor, or the
    factors disagree and the sample type is wrong.
 5. **One value kept back.** The model never sees one of the user's values. A reader that only fits the values it
