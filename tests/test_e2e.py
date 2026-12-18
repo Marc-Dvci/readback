@@ -1,5 +1,5 @@
 """The real web app in a headless browser: a saved run plays to its verdict, batch decoding works, and axe-core
-finds no serious accessibility problem. The run itself comes from a scripted model, the only part faked.
+finds no serious accessibility problem. The run itself comes from a scripted model, the only part scripted.
 
 Needs Playwright's Chromium (`python -m playwright install chromium`) and `npm ci --prefix tests/e2e`.
 """

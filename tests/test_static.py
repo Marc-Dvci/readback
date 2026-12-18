@@ -1,4 +1,4 @@
-"""The static copy of the app: every GET answer is a file, and the saved runs replay with no server."""
+"""The static copy of the app: every GET answer is a file, and the saved runs play with no server."""
 
 from __future__ import annotations
 

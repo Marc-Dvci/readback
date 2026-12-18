@@ -16,7 +16,7 @@ const state = {
 // ---------------------------------------------------------------- setup
 
 // A static copy of the app (scripts/build_static.py) has no server: each GET answer is a .json file and a saved
-// run's events are replayed here, at their recorded pace.
+// run's events are played here, at their original pace.
 function api(path) {
   return state.health && state.health.static ? `${path}.json` : path;
 }
@@ -316,7 +316,7 @@ async function openRun(id, opts) {
     note.innerHTML = `Saved run from ${esc(when)} · it took ${took}${run.speed ? ` · playing at ${run.speed}×` : ""} · <a href="?run=${id}&speed=0">show it all now</a>`;
   }
   if (state.health.static) {
-    state.source = replay(id, run.speed);
+    state.source = playSaved(id, run.speed);
     return;
   }
   const src = new EventSource(`api/runs/${id}/events?speed=${run.speed}`);
@@ -331,7 +331,7 @@ async function openRun(id, opts) {
   };
 }
 
-function replay(id, speed) {
+function playSaved(id, speed) {
   const ctl = { closed: false, close() { this.closed = true; } };
   fetch(`api/runs/${id}/events.jsonl`)
     .then((r) => r.text())

@@ -18,7 +18,7 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # -ra lists every skip and expected failure with its reason; --strict-markers refuses a misspelt marker.
-# pytest-randomly shuffles the order on every run (replay a run with --randomly-seed=<seed> or
+# pytest-randomly shuffles the order on every run (rerun one with --randomly-seed=<seed> or
 # --randomly-seed=last); pytest-timeout fails any test that runs past `timeout` seconds.
 addopts = "-m 'not live' -ra --strict-markers"
 timeout = 30
