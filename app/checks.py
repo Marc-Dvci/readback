@@ -125,6 +125,7 @@ class CheckResult:
     )  # column -> (expected / decoded, expected - decoded)
     decoded: dict[str, float] = field(default_factory=dict)  # column -> decoded value on the row x points to
     y_row: tuple[str, int] | None = None  # (table, row) when y sits on exactly one row and x does not match there
+    value: str = ""  # for a matched point: the column that holds y
 
 
 @dataclass(frozen=True)
@@ -439,7 +440,7 @@ def _match_point(check: Check, out: ReaderOutput) -> CheckResult:
                 if len(hit):
                     i = int(hit[0])
                     where = f"table {t.name!r}, row {i}: {cx.name}={cx.num[i]:.8g}, {cy.name}={cy.num[i]:.8g}"
-                    return CheckResult(check, True, where, table=t.name, axis=cx.name)
+                    return CheckResult(check, True, where, table=t.name, axis=cx.name, value=cy.name)
     hint, ratios, decoded, y_row = _point_hint(check, px, py, out)
     return CheckResult(check, False, hint=hint, ratios=ratios, decoded=decoded, y_row=y_row)
 
@@ -613,6 +614,35 @@ def _axis_ok(col: Column) -> bool:
     return bool(np.mean(np.sign(d) == sign) >= 0.9)
 
 
+ORDINAL = {2: "second", 3: "third", 4: "fourth"}
+
+
+def _roughness(v: np.ndarray, lag: int) -> float:
+    return float(np.mean(np.abs(v[lag:] - v[:-lag])))
+
+
+def interleaved_stride(col: Column, table: Table) -> int:
+    """2 to 4 when every k-th row of a column makes a much smoother series than its neighbouring rows: k channels
+    stored row after row in one column. 0 otherwise, and 0 when a column of the table names the channel of each row
+    (a long table, which is a fine way to store channels)."""
+    v = col.num[np.isfinite(col.num)][:200_000]
+    if len(v) < 64 or len(np.unique(v)) <= 16:  # too short, or a column of labels such as a channel number
+        return 0
+    r1 = _roughness(v, 1)
+    if r1 == 0:
+        return 0
+    for k in (2, 3, 4):
+        if _roughness(v, k) < 0.4 * r1 and all(_roughness(v, j) > 0.6 * r1 for j in range(2, k)):
+            for g in table.numeric_columns():
+                if g is col or len(g.num) != len(col.num):
+                    continue
+                gv = g.num[: len(v)]
+                if np.mean(gv[k:] == gv[:-k]) > 0.99 and np.mean(gv[1:] != gv[:-1]) > 0.5:
+                    return 0
+            return k
+    return 0
+
+
 def structure_issues(out: ReaderOutput, results: list[CheckResult]) -> list[str]:
     issues = []
     if out.is_empty():
@@ -627,6 +657,19 @@ def structure_issues(out: ReaderOutput, results: list[CheckResult]) -> list[str]
     for (tname, cname), col in used.items():
         if not _axis_ok(col):
             issues.append(f"column {cname!r} in table {tname!r} is used as an axis but does not rise or fall steadily")
+    seen: set[tuple[str, str]] = set()
+    for r in results:
+        if not (r.matched and r.check.kind == "point" and r.value) or (r.table, r.value) in seen:
+            continue
+        seen.add((r.table, r.value))
+        table = table_by_name(out, r.table)
+        col = next((c for c in table.columns if c.name == r.value and c.numeric), None) if table else None
+        if table is not None and col is not None and (k := interleaved_stride(col, table)):
+            issues.append(
+                f"column {r.value!r} in table {r.table!r} looks like {k} channels stored row after row: every "
+                f"{ORDINAL[k]} row makes a smooth series, neighbouring rows do not. Give each channel its own column, "
+                "with its own axis"
+            )
     for t in out.tables:
         for c in t.numeric_columns():
             n = len(c.num)

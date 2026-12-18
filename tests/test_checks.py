@@ -290,3 +290,39 @@ def test_photo_extraction_keeps_only_well_formed_checks() -> None:
 def test_fitted_numbers_with_five_or_more_digits_are_refused(literal: str, refused: bool) -> None:
     code = f"def read(d):\n    return {{'x': {literal}}}"
     assert bool(copied_values(code, [Check("number", value="7")])) is refused
+
+
+def _wave(n: int, phase: float = 0.0) -> np.ndarray:
+    t = np.arange(n) / 360
+    return np.round(np.sin(2 * np.pi * 1.2 * t + phase) + 0.3 * np.sin(2 * np.pi * 7 * t), 3)
+
+
+def test_two_channels_stored_row_after_row_are_refused_even_when_every_point_matches() -> None:
+    lead0, lead1 = _wave(2000), _wave(2000, 2.0) - 0.5
+    value = np.ravel(np.column_stack([lead0, lead1]))
+    time = np.arange(len(value)) / 720
+    out = ReaderOutput(tables=[Table("signal", [Column("time_s", True, num=time), Column("mv", True, num=value)])])
+    checks = [Check.from_dict({"kind": "point", "x": f"{i / 360:.3f}", "y": f"{lead0[i]:.3f}"}) for i in (100, 900)]
+    report = compare(checks, out)
+    assert report.matched == 2 and not report.verified
+    assert any("2 channels stored row after row" in i and "every second row" in i for i in report.issues)
+
+
+def test_a_long_table_with_a_channel_column_is_fine() -> None:
+    lead0, lead1 = _wave(2000), _wave(2000, 2.0) - 0.5
+    value = np.ravel(np.column_stack([lead0, lead1]))
+    time = np.repeat(np.arange(2000) / 360, 2)
+    channel = np.tile([0.0, 1.0], 2000)
+    cols = [Column("time_s", True, num=time), Column("channel", True, num=channel), Column("mv", True, num=value)]
+    out = ReaderOutput(tables=[Table("signal", cols)])
+    checks = [Check.from_dict({"kind": "point", "x": f"{i / 360:.3f}", "y": f"{lead0[i]:.3f}"}) for i in (100, 900)]
+    assert compare(checks, out).verified
+
+
+def test_one_smooth_channel_is_not_taken_for_two() -> None:
+    lead0 = _wave(4000)
+    out = ReaderOutput(
+        tables=[Table("signal", [Column("time_s", True, num=np.arange(4000) / 360), Column("mv", True, num=lead0)])]
+    )
+    checks = [Check.from_dict({"kind": "point", "x": f"{i / 360:.3f}", "y": f"{lead0[i]:.3f}"}) for i in (100, 900)]
+    assert compare(checks, out).verified
