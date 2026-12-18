@@ -1,0 +1,40 @@
+{
+  "id": "20261218-220652-8e1edf",
+  "file": "100.dat",
+  "size": 1950000,
+  "checks": [
+    {
+      "kind": "point",
+      "note": "lead MLII: seconds, mV",
+      "x": "1.842",
+      "y": "0.9600"
+    },
+    {
+      "kind": "point",
+      "note": "lead MLII: seconds, mV",
+      "x": "2.778",
+      "y": "-0.3950"
+    },
+    {
+      "kind": "point",
+      "note": "lead MLII: seconds, mV",
+      "x": "600.019",
+      "y": "-0.3400"
+    },
+    {
+      "kind": "point",
+      "note": "lead MLII: seconds, mV",
+      "x": "1700.031",
+      "y": "-0.4600"
+    }
+  ],
+  "hints": [
+    "Two-lead ECG from a Holter tape, digitised at 360 samples per second per lead.",
+    "The file holds the samples only. The printout gives lead MLII in mV."
+  ],
+  "model": "DeepSeek V4.1 Flash, Ultra-fast",
+  "budget_s": 180,
+  "case": "mitbih-212",
+  "created": "2026-12-18T22:06:52+00:00",
+  "extra": []
+}

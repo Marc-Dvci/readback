@@ -1,0 +1,8 @@
+{
+  "sample": "MIT-212 packed 12-bit, 2 leads",
+  "rate_hz": 360.0,
+  "lead1": "MLII",
+  "lead2": "V1",
+  "scale_mv": 0.005,
+  "baseline": 1024
+}
