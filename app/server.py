@@ -16,7 +16,7 @@ import time
 import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -118,12 +118,12 @@ async def _read_upload(f: UploadFile) -> bytes:
 
 @app.post("/api/runs")
 async def start_run(
-    checks: str = Form(...),
-    hints: str = Form("[]"),
-    budget: int = Form(180),
-    case_id: str | None = Form(None),
-    file: UploadFile | None = File(None),
-    extra: list[UploadFile] | None = File(None),
+    checks: Annotated[str, Form()],
+    hints: Annotated[str, Form()] = "[]",
+    budget: Annotated[int, Form()] = 180,
+    case_id: Annotated[str | None, Form()] = None,
+    file: Annotated[UploadFile | None, File()] = None,
+    extra: Annotated[list[UploadFile] | None, File()] = None,
 ) -> dict[str, Any]:
     ep = _endpoint()
     if ep is None:
@@ -234,7 +234,7 @@ def run_input(run_id: str) -> FileResponse:
 
 
 @app.post("/api/runs/{run_id}/batch")
-async def run_batch(run_id: str, files: list[UploadFile] = File(...)) -> JSONResponse:
+async def run_batch(run_id: str, files: Annotated[list[UploadFile], File()]) -> JSONResponse:
     """Decode more files with the run's reader. No model is called."""
     run = _run(run_id)
     code = run.best_code()
