@@ -30,6 +30,7 @@ def live(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]
     scripts: list[list[str]] = []
     monkeypatch.setattr(server, "_endpoint", lambda: Endpoint(api_key="test", label="scripted"))
     monkeypatch.setattr(server, "FireworksLLM", lambda ep: ScriptedLLM(scripts.pop(0)))
+    monkeypatch.setattr(server, "LANES", 1)
     return scripts
 
 

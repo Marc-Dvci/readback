@@ -313,3 +313,17 @@ class ScriptedLLM:
             ttft=0.0,
             seconds=tokens / self.tps,
         )
+
+
+LANE_TEMPERATURES = (0.3, 0.8, 1.0, 0.6)
+
+
+def lane_endpoints(endpoint: Endpoint, lanes: int) -> list[Endpoint]:
+    """One endpoint per racing lane, each at its own temperature, so the lanes explore different readers."""
+    from dataclasses import replace
+
+    return [replace(endpoint, temperature=LANE_TEMPERATURES[k % len(LANE_TEMPERATURES)]) for k in range(max(1, lanes))]
+
+
+def lane_llms(endpoint: Endpoint, lanes: int) -> list[LLM]:
+    return [FireworksLLM(e) for e in lane_endpoints(endpoint, lanes)]

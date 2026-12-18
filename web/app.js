@@ -304,6 +304,7 @@ const handlers = {
   start(ev, run) {
     run.size = ev.file.size;
     run.budget = ev.budget_s;
+    run.lanes = ev.lanes || 1;
     run.checks = ev.checks;
     run.model = ev.model;
     $("hex-title").textContent = `${ev.file.name} · ${fmt.format(ev.file.size)} bytes`;
@@ -331,21 +332,22 @@ const handlers = {
   turn(ev, run) {
     const div = document.createElement("div");
     div.className = "turn live";
-    const title = ev.phase === "ksy" ? "Kaitai spec" : `Turn ${ev.n}`;
+    const lane = run.lanes > 1 && ev.phase !== "ksy" ? `Attempt ${String.fromCharCode(65 + (ev.lane || 0))} · ` : "";
+    const title = ev.phase === "ksy" ? "Kaitai spec" : `${lane}turn ${ev.n}`;
     div.innerHTML = `<div class="turn-head"><span><b>${title}</b> <span class="who">writing…</span></span><span class="speed"></span></div><pre class="stream" tabindex="0"></pre>`;
     $("log").prepend(div);
-    run.turns[ev.n] = div;
-    if (!run.verdict) setVerdict("running", `Turn ${ev.n}`, null);
+    run.turns[tk(ev)] = div;
+    if (!run.verdict) setVerdict("running", run.lanes > 1 ? `${run.lanes} attempts racing` : `Turn ${ev.n}`, null);
   },
   token(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     if (!div) return;
     const pre = div.querySelector(".stream");
     pre.textContent += ev.text;
     pre.scrollTop = pre.scrollHeight;
   },
   model(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     if (!div) return;
     const thought = ev.thought_tokens ? ` · thought about ${fmt.format(ev.thought_tokens)} tokens` : "";
     div.querySelector(".who").textContent = `${shortModel(ev.served_model)} · ${fmt.format(ev.completion_tokens)} tokens${thought} · ${ev.seconds.toFixed(1)} s`;
@@ -356,7 +358,7 @@ const handlers = {
     if (!run.verdict) statsRunning();
   },
   probe(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     if (!div) return;
     const p = document.createElement("div");
     p.className = "attempt-line warn";
@@ -366,7 +368,7 @@ const handlers = {
     div.append(p);
   },
   script(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     if (!div) return;
     const d = document.createElement("details");
     d.className = "attempt-line";
@@ -375,7 +377,7 @@ const handlers = {
     div.append(d);
   },
   empty(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     if (!div) return;
     const p = document.createElement("div");
     p.className = "attempt-line warn";
@@ -384,7 +386,7 @@ const handlers = {
     div.classList.remove("live");
   },
   attempt(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     const line = document.createElement("div");
     line.className = "attempt-line";
     if (ev.copied && ev.copied.length) {
@@ -407,7 +409,7 @@ const handlers = {
     run.attempts = ev.k;
   },
   ksy(ev, run) {
-    const div = run.turns[ev.n];
+    const div = run.turns[tk(ev)];
     const line = document.createElement("div");
     line.className = "attempt-line";
     if (ev.ok) {
@@ -444,6 +446,7 @@ const handlers = {
       ["Output tokens", fmt.format(ev.completion_tokens)],
       ["Tokens per second", fmt.format(Math.round(avgTps))],
       ["Served by", served || "-", true],
+      ...(ev.lanes > 1 ? [["Racing attempts", ev.verified ? `${ev.lanes}, attempt ${String.fromCharCode(65 + (ev.winner_lane || 0))} verified first` : `${ev.lanes}`, true]] : []),
       ["Why", ev.reason, true],
     ]);
   },
@@ -785,6 +788,10 @@ function showBatch(res, ok) {
 }
 
 // ---------------------------------------------------------------- helpers
+
+function tk(ev) {
+  return `${ev.lane || 0}:${ev.n}`;
+}
 
 function shortModel(m) {
   if (!m) return "model";

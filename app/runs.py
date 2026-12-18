@@ -157,7 +157,7 @@ class Registry:
         data: bytes,
         checks: list[Check],
         hints: list[str],
-        llm: LLM,
+        llm: LLM | list[LLM],
         budget: Budget,
         extra: list[tuple[str, bytes]] | None = None,
         case_id: str | None = None,
@@ -179,7 +179,7 @@ class Registry:
             "size": len(data),
             "checks": [c.to_dict() for c in checks],
             "hints": hints,
-            "model": llm.name,
+            "model": (llm[0] if isinstance(llm, list) else llm).name,
             "budget_s": budget.seconds,
             "case": case_id,
             "created": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -197,7 +197,13 @@ class Registry:
         return run
 
     def _work(
-        self, run: Run, checks: list[Check], hints: list[str], llm: LLM, budget: Budget, extra_paths: list[Path]
+        self,
+        run: Run,
+        checks: list[Check],
+        hints: list[str],
+        llm: LLM | list[LLM],
+        budget: Budget,
+        extra_paths: list[Path],
     ) -> None:
         log = (run.folder / "events.jsonl").open("a", encoding="utf-8", newline="\n")
 
@@ -207,7 +213,19 @@ class Registry:
             run.add(ev)
 
         try:
-            DecodeRun(run.id, run.input_path, checks, hints, llm, budget, extra_paths, emit).run()
+            llms = llm if isinstance(llm, list) else [llm]
+            DecodeRun(
+                run.id,
+                run.input_path,
+                checks,
+                hints,
+                llms[0],
+                budget,
+                extra_paths,
+                emit,
+                lanes=len(llms),
+                lane_llms=llms,
+            ).run()
             outputs_event = make_outputs(run, checks)
             if outputs_event:
                 emit(outputs_event)

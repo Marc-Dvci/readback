@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import textwrap
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -140,6 +141,7 @@ class RunState:
     served_models: dict[str, int] = field(default_factory=dict)
     ksy: str | None = None
     scripts: int = 0
+    verified_at: float = 0.0
 
     @property
     def seconds(self) -> float:
@@ -410,6 +412,19 @@ def _clean_traceback(text: str) -> str:
     return "\n".join(keep[-14:])
 
 
+class Counter:
+    """Attempt numbers shared by racing lanes, so every reader in a run has its own number."""
+
+    def __init__(self) -> None:
+        self._n = 0
+        self._lock = threading.Lock()
+
+    def next(self) -> int:
+        with self._lock:
+            self._n += 1
+            return self._n
+
+
 class DecodeRun:
     """One decode: a file, its checks, a model and a budget. Emits events as it goes."""
 
@@ -426,8 +441,18 @@ class DecodeRun:
         clock: Callable[[], float] = time.perf_counter,
         ksy_turns: int = 5,
         think_tokens: int = 4000,
+        lanes: int = 1,
+        lane_llms: list[LLM] | None = None,
+        blind: bool = False,
     ) -> None:
         self.ksy_turns = ksy_turns
+        self.lanes = max(1, lanes)
+        self.lane_llms = lane_llms
+        self.blind = blind
+        self.stop: threading.Event | None = None
+        self.counter: Counter | None = None
+        self.lane_id = 0
+        self.messages: list[dict[str, str]] = []
         self.think_tokens = think_tokens
         self.need_think = False
         self.seen_probes: dict[str, int] = {}
@@ -469,6 +494,8 @@ class DecodeRun:
                 "model": self.llm.name,
                 "budget_s": self.budget.seconds,
                 "extra_files": [p.name for p in self.extra_files],
+                "lanes": self.lanes,
+                "blind": self.blind,
             }
         )
         located = locate_checks(self.data, self.checks)
@@ -480,15 +507,16 @@ class DecodeRun:
                 "located": located,
             }
         )
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": first_message(self.path.name, self.data, self.checks, self.hints, located)},
-        ]
-        try:
-            self._loop(messages)
-        except LLMError as e:
-            st.reason = f"model error: {e}"
-            self.emit({"type": "error", "message": st.reason})
+        winner: DecodeRun = self
+        if self.lanes == 1:
+            self.messages = self._opening(located)
+            try:
+                self._loop(self.messages)
+            except LLMError as e:
+                st.reason = f"model error: {e}"
+                self.emit({"type": "error", "message": st.reason})
+        else:
+            winner = self._race(located)
         st.finished = self.clock()
         if not st.reason:
             st.reason = "every check reproduced" if st.verified else "time budget spent before every check matched"
@@ -509,16 +537,102 @@ class DecodeRun:
                 "completion_tokens": st.completion_tokens,
                 "prompt_tokens": st.prompt_tokens,
                 "served_models": st.served_models,
+                "lanes": self.lanes,
+                "winner_lane": getattr(winner, "lane_id", None) if self.lanes > 1 else None,
             }
         )
         if st.verified and self.ksy_turns and ksy.available():
             started = self.clock()
             try:
-                self._ksy_phase(messages)
+                winner.state.best = st.best
+                winner._ksy_phase(winner.messages)
+                st.ksy = winner.state.ksy
             except LLMError as e:
                 self.emit({"type": "error", "message": f"model error while writing the .ksy: {e}"})
             self.emit({"type": "ksy_done", "ok": st.ksy is not None, "seconds": round(self.clock() - started, 2)})
         return st
+
+    def _opening(self, located: dict[str, list[str]]) -> list[dict[str, str]]:
+        """The first two messages. Blind: no file name and no hints, only the bytes and the user's values."""
+        name = "file" if self.blind else self.path.name
+        hints = [] if self.blind else self.hints
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": first_message(name, self.data, self.checks, hints, located)},
+        ]
+
+    def _race(self, located: dict[str, list[str]]) -> DecodeRun:
+        """Several independent attempts on the same file, at different temperatures, sharing the time budget. The
+        first reader that every check verifies wins and the others stop after their current turn."""
+        st = self.state
+        stop = threading.Event()
+        counter = Counter()
+        lock = threading.Lock()
+        runs: list[DecodeRun] = []
+        for k in range(self.lanes):
+            llm = self.lane_llms[k] if self.lane_llms and k < len(self.lane_llms) else self.llm
+
+            def forward(ev: Event, k: int = k) -> None:
+                with lock:
+                    ev = {**ev, "lane": k}
+                    self.events.append(ev)
+                    if self.emit_fn:
+                        self.emit_fn(ev)
+
+            lane = DecodeRun(
+                st.run_id,
+                self.path,
+                self.checks,
+                self.hints,
+                llm,
+                self.budget,
+                self.extra_files,
+                forward,
+                self.clock,
+                ksy_turns=self.ksy_turns,
+                think_tokens=self.think_tokens,
+                blind=self.blind,
+            )
+            lane.lane_id = k
+            lane.stop = stop
+            lane.counter = counter
+            lane.state.started = st.started
+            lane.messages = lane._opening(located)
+            runs.append(lane)
+
+        def work(lane: DecodeRun) -> None:
+            try:
+                lane._loop(lane.messages)
+            except LLMError as e:
+                lane.state.reason = f"model error: {e}"
+                lane.emit({"type": "error", "message": lane.state.reason})
+            if lane.state.verified:
+                stop.set()
+
+        threads = [threading.Thread(target=work, args=(r,), daemon=True) for r in runs]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        verified = [r for r in runs if r.state.verified]
+        if verified:
+            winner = min(verified, key=lambda r: r.state.verified_at)
+        else:
+            winner = max(runs, key=lambda r: r.state.best.score if r.state.best else (-2, 0))
+        st.verified = bool(verified)
+        st.best = winner.state.best
+        st.attempts = [a for r in runs for a in r.state.attempts]
+        st.turns = sum(r.state.turns for r in runs)
+        st.scripts = sum(r.state.scripts for r in runs)
+        st.model_seconds = sum(r.state.model_seconds for r in runs)
+        st.completion_tokens = sum(r.state.completion_tokens for r in runs)
+        st.prompt_tokens = sum(r.state.prompt_tokens for r in runs)
+        for r in runs:
+            for m, c in r.state.served_models.items():
+                st.served_models[m] = st.served_models.get(m, 0) + c
+        if not verified and all(r.state.reason.startswith("model error") for r in runs):
+            st.reason = runs[0].state.reason
+        return winner
 
     def _time_left(self) -> float:
         return self.budget.seconds - (self.clock() - self.state.started)
@@ -526,6 +640,8 @@ class DecodeRun:
     def _loop(self, messages: list[dict[str, str]]) -> None:
         st = self.state
         while st.turns < self.budget.max_turns and self._time_left() > 0:
+            if self.stop is not None and self.stop.is_set():
+                return
             st.turns += 1
             n = st.turns
             if n == 2:
@@ -723,7 +839,7 @@ class DecodeRun:
 
     def _attempt(self, code: str, turn: int) -> Attempt:
         st = self.state
-        k = len(st.attempts) + 1
+        k = self.counter.next() if self.counter is not None else len(st.attempts) + 1
         copied = copied_values(code, self.checks)
         if copied:
             run = RunResult(ok=False, error="check values written into the code")
@@ -743,7 +859,10 @@ class DecodeRun:
             st.best = att
         if att.report is not None and att.report.verified:
             st.verified = True
+            st.verified_at = self.clock()
             st.best = att
+            if self.stop is not None:
+                self.stop.set()
         self.emit(self._attempt_event(att))
         return att
 

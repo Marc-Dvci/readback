@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.agent import Budget, DecodeRun  # noqa: E402
 from app.checks import Check  # noqa: E402
-from app.llm import Endpoint, FireworksLLM  # noqa: E402
+from app.llm import Endpoint, FireworksLLM, lane_llms  # noqa: E402
 from app.sandbox import run_reader  # noqa: E402
 from eval.score import CASES, load_reference, score_file  # noqa: E402
 
@@ -42,7 +42,14 @@ def load_cases(only: list[str] | None) -> list[dict[str, Any]]:
 
 
 def run_case(
-    case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: str, ksy: bool = True, think: int = 4000
+    case: dict[str, Any],
+    endpoint: Endpoint,
+    budget: Budget,
+    label: str,
+    ksy: bool = True,
+    think: int = 4000,
+    lanes: int = 1,
+    blind: bool = False,
 ) -> dict[str, Any]:
     folder = RUNS / label / case["id"]
     folder.mkdir(parents=True, exist_ok=True)
@@ -58,7 +65,8 @@ def run_case(
             ev = {**ev, "text": "".join(texts.pop(ev["n"], []))}
         events.append(ev)
 
-    llm = FireworksLLM(endpoint)
+    llms = lane_llms(endpoint, lanes)
+    llm = llms[0]
     DecodeRun(
         case["id"],
         CASES / case["file"],
@@ -70,6 +78,9 @@ def run_case(
         emit,
         ksy_turns=5 if ksy else 0,
         think_tokens=think,
+        lanes=lanes,
+        lane_llms=llms,
+        blind=blind,
     ).run()
     with (folder / "events.jsonl").open("w", encoding="utf-8") as fh:
         for ev in events:
@@ -246,6 +257,8 @@ def main() -> None:
     ap.add_argument("--no-ksy", action="store_true")
     ap.add_argument("--think", type=int, default=4000, help="reasoning budget, in tokens, for turns that think")
     ap.add_argument("--one-shot", action="store_true", help="baseline: one answer, no feedback")
+    ap.add_argument("--lanes", type=int, default=1, help="independent attempts racing on each file")
+    ap.add_argument("--blind", action="store_true", help="no file name and no hints: only the bytes and the values")
     args = ap.parse_args()
     only = [c for c in args.cases.split(",") if c] or None
     cases = load_cases(only)
@@ -277,7 +290,12 @@ def main() -> None:
             rows = list(pool.map(lambda c: run_one_shot(c, endpoint, args.label, args.think), cases))
         else:
             rows = list(
-                pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy, args.think), cases)
+                pool.map(
+                    lambda c: run_case(
+                        c, endpoint, budget, args.label, not args.no_ksy, args.think, args.lanes, args.blind
+                    ),
+                    cases,
+                )
             )
     meta = {
         "model": endpoint.model,

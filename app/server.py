@@ -26,7 +26,7 @@ from . import __version__
 from .agent import Budget
 from .checks import Check
 from .export import safe_name, table_csv
-from .llm import Endpoint, FireworksLLM
+from .llm import LLM, Endpoint, FireworksLLM, lane_endpoints
 from .runs import Registry, Run, batch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +37,7 @@ SAVED_DIR = Path(os.environ.get("READBACK_SAVED_DIR") or ROOT / "runs")
 MAX_FILE = int(os.environ.get("READBACK_MAX_FILE_MB", "16")) * 1024 * 1024
 MAX_BATCH_FILES = 500
 MAX_LIVE = int(os.environ.get("READBACK_MAX_LIVE", "2"))
+LANES = int(os.environ.get("READBACK_LANES", "2"))
 BUDGETS = (60, 120, 180, 300, 600)
 
 app = FastAPI(title="Readback", version=__version__)
@@ -144,8 +145,8 @@ async def start_run(
         raise HTTPException(422, "send a file or choose a sample")
     extras = [(f.filename or f"extra{i}", await _read_upload(f)) for i, f in enumerate(extra or [])][:8]
     seconds = min(BUDGETS, key=lambda b: abs(b - budget))
-    llm = FireworksLLM(ep)
-    run = registry.start(name, data, check_list, hint_list, llm, Budget(seconds=seconds), extras, case_id)
+    llms: list[LLM] = [FireworksLLM(e) for e in lane_endpoints(ep, LANES)]
+    run = registry.start(name, data, check_list, hint_list, llms, Budget(seconds=seconds), extras, case_id)
     return {"id": run.id}
 
 

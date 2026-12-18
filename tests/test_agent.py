@@ -293,3 +293,49 @@ def test_a_solved_scale_is_traced_to_the_number_the_file_stores() -> None:
     note = llm.calls[1][-1]["content"]
     assert "same factor, 0.000130" in note
     assert "is stored as 0.00013020833 (f8be at 0x127c)" in note
+
+
+def test_racing_lanes_stop_when_one_verifies_and_the_winner_writes_the_ksy() -> None:
+    checks, hints = case_checks("chemstation-fid-2019")
+    slow = ScriptedLLM([fenced(RAW_READER)] * 3, name="lane0")
+    fast = ScriptedLLM([fenced(FID_READER), f"```yaml\n{KSY}```"], name="lane1")
+    events: list[dict[str, object]] = []
+    d = DecodeRun(
+        "race",
+        FID,
+        checks,
+        hints,
+        slow,
+        Budget(60, 10),
+        emit=events.append,
+        lanes=2,
+        lane_llms=[slow, fast],
+        ksy_turns=2,
+        think_tokens=0,
+    )
+    st = d.run()
+    verdict = next(e for e in events if e["type"] == "verdict")
+    assert st.verified and verdict["winner_lane"] == 1 and verdict["lanes"] == 2
+    attempts = [e for e in events if e["type"] == "attempt"]
+    assert len({e["k"] for e in attempts}) == len(attempts)
+    assert {e["lane"] for e in attempts} <= {0, 1}
+    assert st.ksy == KSY and fast.answers == []
+
+
+def test_a_race_with_no_winner_keeps_the_best_attempt_of_any_lane() -> None:
+    checks, hints = case_checks("chemstation-fid-2019")
+    partial = FID_READER.replace('"instrument": text(data, 0xC11)', '"instrument": "x"')
+    a = ScriptedLLM([fenced(RAW_READER)], name="a")
+    b = ScriptedLLM([fenced(partial)], name="b")
+    d = DecodeRun("race", FID, checks, hints, a, Budget(60, 5), lanes=2, lane_llms=[a, b], ksy_turns=0, think_tokens=0)
+    st = d.run()
+    assert not st.verified and st.best is not None and st.best.report is not None
+    assert st.best.report.matched == 4
+
+
+def test_blind_mode_hides_the_file_name_and_the_hints() -> None:
+    checks, hints = case_checks("chemstation-fid-2019")
+    llm = ScriptedLLM([fenced(FID_READER)])
+    DecodeRun("blind", FID, checks, hints, llm, Budget(60, 5), ksy_turns=0, think_tokens=0, blind=True).run()
+    opening = llm.calls[0][1]["content"]
+    assert "File: file" in opening and FID.name not in opening and hints[0] not in opening
