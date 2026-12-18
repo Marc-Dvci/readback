@@ -1,6 +1,18 @@
-%% Source of docs/architecture.png, the diagram in the README. Rebuild: python scripts/render_diagram.py
-%% TEMPLATE: replace with the project's own flow; mark where models read and where code decides.
-flowchart TD
-    A["Input<br/>what the user gives"] --> B["Model step<br/>reads, locates, phrases"]
-    B --> C{{"Decision<br/>fixed rules, app/core.py"}}
-    C --> D["Output<br/>with the evidence it rests on"]
+flowchart TB
+    U["A file no software opens<br/>+ values you can still see<br/>(printout, old screen, notes)"]
+    subgraph loop ["Decode loop"]
+        direction LR
+        S["Byte scan (code)<br/>text, value locations,<br/>sample-type guesses"]
+        M["Model on Fireworks, via Nexus<br/>DeepSeek V4.1 Flash Ultra-fast<br/>writes scripts and readers"]
+        X["Sandbox (code)<br/>runs the reader: no files,<br/>no network, time limit"]
+        C["Checks (code)<br/>every value you saw,<br/>axis and structure rules"]
+        S --> M
+        M -->|"script or reader"| X
+        X --> C
+        C -->|"what matched, hints:<br/>ratios, shifted rows"| M
+    end
+    U --> S
+    C -->|"every value reproduced"| V["VERIFIED reader.py<br/>CSV + header fields"]
+    C -->|"budget spent"| N["CANNOT VERIFY<br/>best attempt shown"]
+    V --> K["Kaitai .ksy<br/>compiled with the official<br/>compiler, checked on the file"]
+    V --> B["The rest of the folder<br/>decoded by the reader<br/>no model call"]

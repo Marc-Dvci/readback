@@ -35,7 +35,7 @@ INIT = (
 
 
 def main() -> None:
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/architecture.mmd"
+    src = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "docs/architecture.mmd"
     out = src.with_suffix(".png")
     code = "\n".join(line for line in src.read_text(encoding="utf-8").splitlines() if not line.startswith("%%"))
     with sync_playwright() as p:
