@@ -34,7 +34,8 @@ output reproduces every one of those values. The reader will then decode every o
 with no model involved, so it must read the structure, not the values.
 
 You work in fast cycles: write a reader, see what it reproduces, fix it. Keep each answer short: one or two \
-sentences on what you change and why, then the blocks.
+sentences on what you change and why, then the blocks. Scripts stay under 60 lines; probes ask for at most 12 \
+items.
 
 1. A probe, to look at the bytes (JSON, any of these keys):
 ```probe
@@ -543,7 +544,12 @@ class DecodeRun:
                 if st.verified:
                     return
                 replies.append(self._progress_note(attempt, previous_best, previous_best_attempt))
-            if not codes and not probes and not scripts:
+            if comp.finish_reason == "length":
+                replies.append(
+                    f"Your answer was cut off at the length limit ({comp.completion_tokens} tokens), so any block "
+                    "left open was not run. Keep answers short: scripts under 60 lines, at most 12 items per probe."
+                )
+            elif not codes and not probes and not scripts:
                 replies.append(
                     "No block found. Send a ```script``` to test an idea, a ```probe```, or a complete ```python``` "
                     "reader."

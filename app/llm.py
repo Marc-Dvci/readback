@@ -39,6 +39,7 @@ class Completion:
     seconds: float = 0.0
     reasoning: str = ""
     thought_tokens: int = 0
+    finish_reason: str = ""
 
     @property
     def tokens_per_second(self) -> float:
@@ -74,7 +75,7 @@ class Endpoint:
     model: str = NEXUS_AUTO
     base_url: str = FIREWORKS_BASE_URL
     label: str = ""
-    max_tokens: int = 6000
+    max_tokens: int = 4000
     temperature: float = 0.3
     reasoning_effort: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
@@ -232,6 +233,7 @@ class FireworksLLM:
         first: float | None = None
         text: list[str] = []
         thoughts: list[str] = []
+        finish = ""
         served = ep.model
         usage: Any = None
         stream: Iterator[Any] = self.client.chat.completions.create(**kwargs)
@@ -241,6 +243,8 @@ class FireworksLLM:
             if getattr(chunk, "usage", None):
                 usage = chunk.usage
             for choice in chunk.choices or []:
+                if getattr(choice, "finish_reason", None):
+                    finish = str(choice.finish_reason)
                 delta = choice.delta
                 piece = getattr(delta, "content", None) or ""
                 thought = getattr(delta, "reasoning_content", None) or ""
@@ -253,7 +257,14 @@ class FireworksLLM:
                     if on_text:
                         on_text(piece)
         seconds = time.perf_counter() - started
-        out = Completion("".join(text), served, ttft=first or seconds, seconds=seconds, reasoning="".join(thoughts))
+        out = Completion(
+            "".join(text),
+            served,
+            ttft=first or seconds,
+            seconds=seconds,
+            reasoning="".join(thoughts),
+            finish_reason=finish,
+        )
         if usage is not None:
             out.prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
             out.completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
