@@ -94,7 +94,10 @@ in a ```yaml block. It is compiled with kaitai-struct-compiler 0.11 and run on t
 - Text: type str with size and encoding, or a small user type for length-prefixed text.
 - Arrays: repeat: eos, or repeat: expr with repeat-expr.
 - Describe what is stored (raw values, counts, scale factors). Do not compute time axes or physical units.
-- Cover every byte range your reader reads."""
+- Cover every byte range your reader reads.
+- Kaitai details that often fail: single-byte text uses encoding ISO-8859-1 (ASCII fails on bytes over 127); there
+  is no peek in expressions; an array that ends at a terminator uses repeat: until with a condition on the element
+  just read (`_`), or lives in a sized substream (a field with size: and a type whose seq uses repeat: eos)."""
 MAX_CONTEXT_CHARS = 140_000
 FEEDBACK_LIMIT = 9000
 
@@ -393,7 +396,7 @@ class DecodeRun:
         extra_files: list[Path] | None = None,
         emit: Emit | None = None,
         clock: Callable[[], float] = time.perf_counter,
-        ksy_turns: int = 3,
+        ksy_turns: int = 5,
         think_tokens: int = 4000,
     ) -> None:
         self.ksy_turns = ksy_turns

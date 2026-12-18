@@ -68,7 +68,7 @@ def run_case(
         budget,
         None,
         emit,
-        ksy_turns=3 if ksy else 0,
+        ksy_turns=5 if ksy else 0,
         think_tokens=think,
     ).run()
     with (folder / "events.jsonl").open("w", encoding="utf-8") as fh:
