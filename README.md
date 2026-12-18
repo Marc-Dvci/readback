@@ -124,6 +124,7 @@ file ([comparison](eval/results/compare-standard-ultrafast.md)):
 | | Standard | Ultra-fast |
 |---|---|---|
 | Files verified | 3 of 9 | **5 of 9** |
+| Verified readers exact on every hidden value | 3 of 3 | 4 of 5 |
 | Controls ending in cannot verify | 3 of 3 | 3 of 3 |
 | Median output speed | 245 tokens/s | 1,324 tokens/s |
 | Model turns in the budget, all files | 332 | 708 |
@@ -138,31 +139,35 @@ reader with no feedback, verifies 2 of 9 files ([baseline](eval/results/one-shot
 decoded all **48 records of the MIT-BIH Arrhythmia Database: 62,400,000 of 62,400,000 samples equal to the
 reference reader, 93.6 MB in 73 s, with no model** ([folder decode](eval/results/folder-mitbih.md)).
 
-**Verified means every value you gave, not every value in the file.** Scored against the reference readers, the
-verified readers reproduced every value of the ECG, the two spectra and the dBase table. The Ultra-fast reader for
-the 4-channel recording reproduced the values it was checked on but 7,603 of 160,000 values overall; the standard
-run's reader for the same file got all 160,000. Give Readback values from every channel you care about.
+**As shipped, two attempts race on each file.** The app runs two independent attempts per file at different
+temperatures, on Ultra-fast, and keeps the first verified reader; it then writes the Kaitai Struct spec
+([product run](eval/results/readback.md)). 6 of 9 files verified, and 3 of 3 controls ended in cannot verify:
 
-| File | Format | Ultra-fast, 3 minutes | Hidden values reproduced |
+| File | Format | Verified in | Hidden values reproduced |
 |---|---|---|---|
-| ECG record 100 | MIT-BIH format 212, no header | verified in 8 s | 1,300,000 of 1,300,000 |
-| Country table | dBase III | verified in 3 s | 5,487 of 5,487 |
-| FT-IR spectrum | Galactic SPC | verified in 40 s | 3,552 of 3,552 |
-| Raman spectrum | Galactic SPC | verified in 43 s | 7,264 of 7,264 |
-| Patch-clamp, 4 channels | Axon ABF 1.8 | verified in 16 s | 7,603 of 160,000 |
-| Current-clamp ramp | Axon ABF 2.6 | not verified | - |
+| Country table | dBase III | 2 s | 5,487 of 5,487 |
+| ECG record 100 | MIT-BIH format 212, no header | 9 s | 1,300,000 of 1,300,000 |
+| Patch-clamp, 4 channels | Axon ABF 1.8 | 16 s | 160,000 of 160,000 |
+| Raman spectrum | Galactic SPC | 18 s | 7,248 of 7,264 |
+| FT-IR spectrum | Galactic SPC | 22 s | 3,552 of 3,552 |
+| Current-clamp ramp, 2 sweeps | Axon ABF 2.6 | 25 s | 20,000 of 40,000 |
 | GC run, 2019 | Agilent ChemStation (float, scaled) | not verified | - |
 | HPLC runs, 2006 and 2018 | Agilent ChemStation (delta-compressed) | not verified | - |
 | Random bytes, truncated file, wrong file | controls | cannot verify, 3 of 3 | - |
+
+**Verified means every value you gave, not every value in the file.** The hidden-value column scores each verified
+reader against the reference reader, on values nobody gave it. Where it falls short, the values given did not cover
+it: all five values for the ramp came from sweep 1, and the reader decodes sweep 1 exactly but not sweep 2; the
+Raman reader starts 8 points early. Give Readback values from every sweep and channel you care about, and keep a
+value near each end of a spectrum.
 
 Reproduce: `python -m eval.run_eval --label ultrafast --model accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast --budget 180`
 (and `--label standard` with `accounts/fireworks/models/deepseek-v4p1-flash-1017`), then
 `python -m eval.compare standard ultrafast`. Every run's full transcript is in [`eval/runs/`](eval/runs) and is
 re-scored offline with `--rescore`.
 
-> [!IMPORTANT]
-> What is real: the case files are public research and archive files (sources and licences in
-> [cases/README.md](cases/README.md)); every number on this page comes from the runs saved in this repository.
+The case files are public research and archive files (sources and licences in [cases/README.md](cases/README.md)).
+Every number on this page comes from the runs saved in this repository.
 
 ## Run it
 
