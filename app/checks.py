@@ -350,12 +350,27 @@ def _point_hint(
         vals = ", ".join(f"{c.name}={c.num[i]:.8g}" for c in others[:6]) or "no other numbers"
         ratios = {f"{t.name}.{c.name}": (py.value / c.num[i], py.value - c.num[i]) for c in others[:3] if c.num[i]}
         shown = [f"{k.split('.', 1)[1]}: {r:.6g}" for k, (r, _) in ratios.items()]
-        return (
+        hint = (
             f"x={check.x} is in axis column {cx.name!r} (table {t.name!r}, row {i}); that row has {vals}; "
-            f"expected y={check.y}" + (f". Expected / decoded: {', '.join(shown)}" if shown else ""),
-            ratios,
+            f"expected y={check.y}" + (f". Expected / decoded: {', '.join(shown)}" if shown else "")
         )
+        shift = _nearby_row(others, i, py)
+        if shift:
+            hint += f". y={check.y} is {shift}: shift the axis by that many steps (check its start)"
+        return hint, ratios
     return _point_hint_no_x(check, px, py, out, axes), {}
+
+
+def _nearby_row(cols: list[Column], i: int, py: Printed, reach: int = 8) -> str:
+    """Is the expected y a few rows away from the row the axis picks? Then the axis is shifted."""
+    for k in sorted(range(-reach, reach + 1), key=abs):
+        j = i + k
+        if k == 0 or j < 0:
+            continue
+        for c in cols:
+            if j < len(c.num) and abs(c.num[j] - py.value) <= py.tol:
+                return f"in column {c.name!r} {abs(k)} row{'s' if abs(k) > 1 else ''} {'later' if k > 0 else 'earlier'}"
+    return ""
 
 
 def _point_hint_no_x(

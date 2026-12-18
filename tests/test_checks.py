@@ -228,3 +228,9 @@ def test_points_that_share_one_offset_say_so() -> None:
     t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
     report = compare([Check("point", x="0.1", y="25"), Check("point", x="0.3", y="45")], out(t))
     assert any("same offset, 5" in n for n in report.ratio_notes())
+
+
+def test_a_value_a_few_rows_away_says_the_axis_is_shifted() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3, 0.4], [10.0, 20.0, 30.0, 40.0, 50.0])
+    r = match(Check("point", x="0.1", y="40.0"), out(t))
+    assert not r.matched and "2 rows later: shift the axis" in r.hint

@@ -347,7 +347,8 @@ const handlers = {
   model(ev, run) {
     const div = run.turns[ev.n];
     if (!div) return;
-    div.querySelector(".who").textContent = `${shortModel(ev.served_model)} · ${fmt.format(ev.completion_tokens)} tokens · ${ev.seconds.toFixed(1)} s`;
+    const thought = ev.thought_tokens ? ` · thought about ${fmt.format(ev.thought_tokens)} tokens` : "";
+    div.querySelector(".who").textContent = `${shortModel(ev.served_model)} · ${fmt.format(ev.completion_tokens)} tokens${thought} · ${ev.seconds.toFixed(1)} s`;
     div.querySelector(".speed").textContent = ev.tps ? `${fmt.format(Math.round(ev.tps))} tok/s` : "";
     run.tokens = (run.tokens || 0) + ev.completion_tokens;
     run.modelSeconds = (run.modelSeconds || 0) + ev.seconds;
