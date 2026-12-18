@@ -110,7 +110,7 @@ def test_a_point_with_the_right_x_reports_the_ratio_to_the_decoded_y() -> None:
 
 def test_an_x_found_only_among_the_values_is_not_taken_for_an_axis() -> None:
     t = signal([0.0, 1.0, 2.0, 3.0], [0.1, 9.0, 0.3, 7.0])
-    r = match(Check("point", x="0.1", y="5.0"), out(t))
+    r = match(Check("point", x="5.5", y="5.0"), out(t))
     assert not r.matched and "outside the axis column 'time'" in r.hint and "from 0 to 3" in r.hint
 
 
