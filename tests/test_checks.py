@@ -103,15 +103,27 @@ def test_a_point_needs_both_values_in_one_row() -> None:
 
 
 def test_a_point_with_the_right_x_reports_the_ratio_to_the_decoded_y() -> None:
-    t = signal([0.0, 0.1], [5.0, 3.0])
+    t = signal([0.0, 0.1, 0.2], [5.0, 3.0, 1.0])
     r = match(Check("point", x="0.1", y="6.0"), out(t))
-    assert not r.matched and "expected / decoded = 2" in r.hint
+    assert not r.matched and "Expected / decoded: value: 2" in r.hint
+
+
+def test_an_x_found_only_among_the_values_is_not_taken_for_an_axis() -> None:
+    t = signal([0.0, 1.0, 2.0, 3.0], [0.1, 9.0, 0.3, 7.0])
+    r = match(Check("point", x="0.1", y="5.0"), out(t))
+    assert not r.matched and "outside the axis column 'time'" in r.hint and "from 0 to 3" in r.hint
+
+
+def test_a_table_without_an_axis_is_told_to_add_one() -> None:
+    t = Table("t", [Column("a", True, num=np.array([3.0, 1.0, 2.0, 1.0]))])
+    r = match(Check("point", x="1.5", y="2.0"), out(t))
+    assert "no column rises or falls steadily" in r.hint
 
 
 def test_a_point_with_the_right_y_on_the_wrong_axis_says_so() -> None:
     t = signal([0.0, 1.0, 2.0], [5.0, 6.0, 7.0])
     r = match(Check("point", x="0.1", y="6.0"), out(t))
-    assert not r.matched and "check the axis" in r.hint
+    assert not r.matched and "where the axis says time=1" in r.hint and "decoded / expected = 10" in r.hint
 
 
 def test_a_row_matches_text_and_numbers_together() -> None:
@@ -197,3 +209,22 @@ def test_code_that_does_not_parse_has_no_copies() -> None:
 def test_dates_in_the_usual_instrument_formats_parse(text: str) -> None:
     d = parse_date(text)
     assert d is not None and (d.year, d.month, d.day) == (2006, 6, 17)
+
+
+def test_points_that_share_one_factor_say_which_scale_to_apply() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
+    report = compare([Check("point", x="0.1", y="2.0"), Check("point", x="0.3", y="4.0")], out(t))
+    assert any("same factor, 0.1" in n for n in report.ratio_notes())
+
+
+def test_points_that_disagree_on_the_factor_point_at_the_wrong_type() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
+    report = compare([Check("point", x="0.1", y="5.0"), Check("point", x="0.3", y="400")], out(t))
+    notes = report.ratio_notes()
+    assert any("disagree on the factor" in n for n in notes) and "Check the sample type" in report.to_text()
+
+
+def test_points_that_share_one_offset_say_so() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
+    report = compare([Check("point", x="0.1", y="25"), Check("point", x="0.3", y="45")], out(t))
+    assert any("same offset, 5" in n for n in report.ratio_notes())

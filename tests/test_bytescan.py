@@ -113,3 +113,31 @@ def test_parse_offset_accepts_ints_and_hex_strings(raw: object, expected: int) -
 def test_parse_offset_refuses_what_is_not_an_offset(raw: object) -> None:
     with pytest.raises(ValueError):
         bytescan.parse_offset(raw)
+
+
+def smooth(n: int = 600) -> list[float]:
+    import math
+
+    return [1000.0 + 300.0 * math.sin(i / 40.0) for i in range(n)]
+
+
+def test_guess_types_finds_float64_and_not_its_top_half() -> None:
+    data = bytes(64) + struct.pack(f"<{600}d", *smooth())
+    best = bytescan.guess_types(data, 64, len(data))[0]
+    assert (best.kind, best.offset, best.stride) == ("f8le", 64, 8)
+
+
+def test_guess_types_finds_interleaved_int16_channels() -> None:
+    vals = smooth()
+    rows = [v for x in vals for v in (int(x), int(x) // 3 + 5, -int(x) // 4, int(x) // 2)]
+    data = struct.pack(f"<{len(rows)}h", *rows)
+    best = bytescan.guess_types(data, 0, len(data))[0]
+    assert best.kind in ("i2le", "u2le") and best.stride == 8
+
+
+def test_noise_has_no_plain_type() -> None:
+    import random
+
+    rnd = random.Random(7)
+    data = bytes(rnd.randrange(256) for _ in range(8192))
+    assert "no plain numeric type" in bytescan.describe_guesses(bytescan.guess_types(data, 0, len(data)))

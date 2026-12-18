@@ -68,7 +68,7 @@ class Endpoint:
     model: str = NEXUS_AUTO
     base_url: str = FIREWORKS_BASE_URL
     label: str = ""
-    max_tokens: int = 12000
+    max_tokens: int = 6000
     temperature: float = 0.3
     reasoning_effort: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
@@ -84,7 +84,7 @@ class Endpoint:
             model=m,
             base_url=os.environ.get("READBACK_BASE_URL") or FIREWORKS_BASE_URL,
             label=label or os.environ.get("READBACK_ENDPOINT_LABEL") or describe_model(m),
-            reasoning_effort=os.environ.get("READBACK_REASONING_EFFORT") or None,
+            reasoning_effort=os.environ.get("READBACK_REASONING_EFFORT") or "none",
         )
 
 

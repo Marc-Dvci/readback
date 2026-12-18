@@ -198,3 +198,97 @@ def parse_offset(value: object) -> int:
     if isinstance(value, str):
         return int(value.strip(), 0)
     raise ValueError(f"not an offset: {value!r}")
+
+
+GUESS_TYPES: tuple[tuple[str, str], ...] = (
+    ("f8le", "<f8"),
+    ("f8be", ">f8"),
+    ("f4le", "<f4"),
+    ("f4be", ">f4"),
+    ("i4le", "<i4"),
+    ("i4be", ">i4"),
+    ("i2le", "<i2"),
+    ("i2be", ">i2"),
+    ("u2le", "<u2"),
+    ("u2be", ">u2"),
+)
+
+
+@dataclass(frozen=True)
+class TypeGuess:
+    kind: str
+    offset: int
+    stride: int
+    roughness: float
+    first: tuple[float, ...]
+
+
+def guess_types(data: bytes, start: int, end: int, max_values: int = 4096, top: int = 4) -> list[TypeGuess]:
+    """Rank plain sample types for a region by how smooth the series they give is.
+
+    Recorded signals change little from one sample to the next, so the right type, alignment and record size give a
+    smooth series; a wrong one (for example the top half of a float64 read as a float32) gives jumps or noise.
+    Roughness is one minus the lag-1 autocorrelation: near 0 is smooth, near 1 is noise. Series that are mostly zero
+    or take few distinct values (padding, flags) are skipped.
+    """
+    buf = np.frombuffer(data[start:end], dtype=np.uint8)
+    guesses: list[TypeGuess] = []
+    for kind, code in GUESS_TYPES:
+        dt = np.dtype(code)
+        strides = (1, 2) if dt.itemsize == 8 else (1, 2, 3, 4)
+        for stride in (dt.itemsize * k for k in strides):
+            for align in range(0, stride, dt.itemsize if stride > dt.itemsize else 1):
+                usable = len(buf) - align
+                n = min(max_values, usable // stride)
+                if n < 16:
+                    continue
+                rows = buf[align : align + n * stride].reshape(n, stride)[:, : dt.itemsize]
+                with np.errstate(invalid="ignore", over="ignore"):
+                    vals = np.ascontiguousarray(rows).view(dt).ravel().astype(np.float64)
+                if not np.isfinite(vals).all() or np.abs(vals).max() > 1e15:
+                    continue
+                if dt.kind == "f" and np.count_nonzero((np.abs(vals) < 1e-30) & (vals != 0)):
+                    continue
+                if np.mean(vals == 0) > 0.5 or len(np.unique(vals)) < max(8, n // 50):
+                    continue
+                centred = vals - vals.mean()
+                denom = float(np.dot(centred, centred))
+                if denom <= 0:
+                    continue
+                rough = 1.0 - float(np.dot(centred[:-1], centred[1:]) / denom)
+                if dt.itemsize >= 4 and _halves_smooth(rows, dt):
+                    rough += 0.5  # two smooth halves: two narrower channels side by side, not one wide value
+                guesses.append(TypeGuess(kind, start + align, stride, rough, tuple(float(v) for v in vals[:6])))
+    # A type that uses every byte beats a strided one that reads part of each record at the same smoothness: the
+    # top half of a float64 read as a float32 is as smooth as the float64 itself.
+    guesses.sort(key=lambda g: (round(g.roughness, 2), -int(g.kind[1]) / g.stride, g.stride))
+    return guesses[:top]
+
+
+def _roughness(vals: np.ndarray) -> float:
+    centred = vals - vals.mean()
+    denom = float(np.dot(centred, centred))
+    if denom <= 0 or len(np.unique(vals)) < 8:
+        return 1.0
+    return 1.0 - float(np.dot(centred[:-1], centred[1:]) / denom)
+
+
+def _halves_smooth(rows: np.ndarray, dt: np.dtype) -> bool:
+    """Read each half of a wide value as a signed integer of half the width: both smooth means two channels."""
+    half = dt.itemsize // 2
+    order = ">" if dt.byteorder == ">" else "<"
+    ht = np.dtype(f"{order}i{half}")
+    first = np.ascontiguousarray(rows[:, :half]).view(ht).ravel().astype(np.float64)
+    second = np.ascontiguousarray(rows[:, half : dt.itemsize]).view(ht).ravel().astype(np.float64)
+    return _roughness(first) < 0.2 and _roughness(second) < 0.2
+
+
+def describe_guesses(guesses: list[TypeGuess]) -> str:
+    lines = []
+    for g in guesses:
+        rec = "" if g.stride == int(g.kind[1]) else f", one value every {g.stride} bytes"
+        first = ", ".join(f"{v:.6g}" for v in g.first)
+        lines.append(f"  {g.kind} from 0x{g.offset:x}{rec}: roughness {g.roughness:.3f}; first values {first}")
+    if not guesses or guesses[0].roughness > 0.5:
+        return "  no plain numeric type gives a smooth series here: the samples are packed, delta-encoded or compressed"
+    return "\n".join(lines)

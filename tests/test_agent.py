@@ -130,7 +130,7 @@ def test_an_answer_without_blocks_gets_a_reminder() -> None:
     d = run(["I think it is a ChemStation file.", fenced(FID_READER)])
     llm = d.llm
     assert isinstance(llm, ScriptedLLM)
-    assert "No probe or python block found" in llm.calls[1][-1]["content"]
+    assert "No block found" in llm.calls[1][-1]["content"]
 
 
 def test_random_bytes_never_verify() -> None:
@@ -225,3 +225,51 @@ def test_the_ksy_step_does_not_count_against_the_decode() -> None:
     d = run([fenced(FID_READER), "no spec", f"```yaml\n{KSY}```"], ksy_turns=3)
     verdict = next(e for e in d.events if e["type"] == "verdict")
     assert verdict["turns"] == 1 and d.state.ksy == KSY
+
+
+def test_a_script_runs_on_the_bytes_and_its_output_comes_back() -> None:
+    script = "```script\nimport struct\nprint(struct.unpack_from('<3d', data, 0x1800))\n```"
+    d = run([script, fenced(FID_READER)])
+    ev = next(e for e in d.events if e["type"] == "script")
+    assert ev["ok"] and ev["output"].startswith("(108074.0, 108109.0, 108106.0)")
+    llm = d.llm
+    assert isinstance(llm, ScriptedLLM)
+    assert "Script output:\n(108074.0" in llm.calls[1][-1]["content"]
+    assert d.state.scripts == 1 and d.state.verified
+
+
+def test_python_without_a_read_function_runs_as_a_script() -> None:
+    d = run(["```python\nprint(len(data))\n```", fenced(FID_READER)])
+    assert next(e for e in d.events if e["type"] == "script")["output"] == "87720"
+
+
+def test_a_failing_script_reports_its_error() -> None:
+    d = run(["```script\nprint(data[10**9])\n```", fenced(FID_READER)])
+    ev = next(e for e in d.events if e["type"] == "script")
+    assert not ev["ok"] and "IndexError" in ev["error"]
+
+
+def test_a_repeated_probe_is_answered_without_running_again() -> None:
+    d = run([PROBE, PROBE, fenced(FID_READER)])
+    assert sum(e["type"] == "probe" for e in d.events) == 1
+    llm = d.llm
+    assert isinstance(llm, ScriptedLLM)
+    assert "You sent this probe in turn 1" in llm.calls[2][-1]["content"]
+
+
+def test_a_worse_reader_gets_the_best_reader_back() -> None:
+    worse = "def read(data):\n    return {'tables': {'t': [[1, 2], [3, 4]]}}\n"
+    partial = FID_READER.replace('"instrument": text(data, 0xC11)', '"instrument": "x"')
+    d = run([fenced(partial), fenced(worse), fenced(FID_READER)])
+    llm = d.llm
+    assert isinstance(llm, ScriptedLLM)
+    assert "This reader is worse than reader 1" in llm.calls[2][-1]["content"]
+    assert d.state.verified
+
+
+def test_decode_view_shows_typed_values_with_offsets() -> None:
+    from app.agent import decode_view
+
+    out = decode_view(FID.read_bytes(), ["0x1800", "f8le", 2])
+    assert out.startswith("decode at 0x1800 as f8le, 2 values") and "0x1808: 108109" in out
+    assert "give [offset, type, count]" in decode_view(b"", ["0", "f16", 2])

@@ -152,7 +152,7 @@ def main() -> None:
     ap.add_argument("--label", required=True)
     ap.add_argument("--model", default=None)
     ap.add_argument("--budget", type=float, default=180.0)
-    ap.add_argument("--max-turns", type=int, default=60)
+    ap.add_argument("--max-turns", type=int, default=150)
     ap.add_argument("--cases", default="")
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--key-env", default="READBACK_API_KEY")

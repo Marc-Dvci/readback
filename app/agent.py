@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import textwrap
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,15 +33,27 @@ photo of the old program's screen, or in notes). Your job: write a Python reader
 output reproduces every one of those values. The reader will then decode every other file of the same format, \
 with no model involved, so it must read the structure, not the values.
 
-Each turn, think briefly, then send one or both of these blocks:
+You work in fast cycles: write a reader, see what it reproduces, fix it. Keep each answer short: one or two \
+sentences on what you change and why, then the blocks.
 
-1. A probe, to look at the bytes (JSON):
+1. A probe, to look at the bytes (JSON, any of these keys):
 ```probe
-{"hexdump": [[offset, length]], "find_number": ["820.383"], "find_text": ["DD-ALK6B"]}
+{"hexdump": [[offset, length]], "decode": [[offset, "f8le", 16]], "types": [[offset, length]], "find_number": ["820.383"], "find_text": ["DD-ALK6B"]}
 ```
-find_number searches 16/32/64-bit integers and floats in both byte orders; find_text searches ASCII and UTF-16.
+decode shows values of one type from an offset (types: i1 u1 i2le i2be u2le u2be i4le i4be u4le u4be f4le f4be \
+f8le f8be i8le i8be). types ranks the plain sample types for a byte range by how smooth a series they give. find_number searches 16/32/64-bit integers and floats in both byte orders; find_text searches \
+ASCII and UTF-16.
 
-2. A complete reader:
+2. A script, to test a hypothesis by running code on the bytes. It runs with `data` (the file's bytes) and you get \
+back what it prints. Use it to try data types, offsets, record sizes and scale factors, and to compare decoded \
+numbers with the values the user saw (ratios, differences):
+```script
+import struct
+vals = struct.unpack_from("<10d", data, 0x1800)
+print(vals)
+```
+
+3. A complete reader:
 ```python
 import struct
 
@@ -54,21 +67,21 @@ def read(data: bytes) -> dict:
 ```
 
 Rules:
+- Work by running code, not by decoding hex in your head: test each idea with a script, then put what works into \
+the reader. Send a reader as soon as you have one; send it in every answer once it exists. Do not repeat a probe.
 - read(data) receives the whole file as bytes. Return "fields" (every header value you decode, as numbers or text) \
-and "tables" (one row per sample or record; keep the axis, such as time or wavelength, in the same row as the \
-value). "spans" (optional) marks byte ranges you understood.
-- Use the Python standard library only (struct, math, datetime, re, zlib, ...). No files, no network, no imports \
-outside the standard library.
+and "tables" (one row per sample or record; put the axis, such as time or wavelength, in its own column, in the \
+same row as the value). "spans" (optional) marks byte ranges you understood.
+- Use the Python standard library only (struct, math, datetime, re, zlib, ...). No files, no network.
 - Every value must come from the bytes. Never write a value from the user's checks into the code: such a reader is \
 refused.
-- Give numbers in the units the user sees: apply the scale factors, offsets and units the file stores. Keep text as \
-it is stored.
-- Every python block runs at once on the file. You get back which checks matched and hints for the others. Always \
-send the complete reader, not a patch.
-- Send a first reader early, even a partial one, and improve it from the feedback.
+- Give numbers in the units the user sees: apply the scale factors, offsets and units the file stores. Axes are \
+often stored as a start and an end (or a step) in other units, such as milliseconds. Keep text as it is stored.
+- Each reader runs at once on the file; you get back which checks matched, with hints for the others. Build on your \
+best reader so far, and change one hypothesis at a time.
 """
 
-BLOCK = re.compile(r"```(python|py|probe|json)[^\n]*\n(.*?)```", re.DOTALL)
+BLOCK = re.compile(r"```(python|py|probe|json|script)[^\n]*\n(.*?)```", re.DOTALL)
 KSY_BLOCK = re.compile(r"```(?:yaml|yml|ksy)[^\n]*\n(.*?)```", re.DOTALL)
 KSY_PROMPT = """The reader is verified: every check matched.
 
@@ -88,7 +101,7 @@ FEEDBACK_LIMIT = 9000
 @dataclass
 class Budget:
     seconds: float = 180.0
-    max_turns: int = 40
+    max_turns: int = 150
 
 
 @dataclass
@@ -122,6 +135,7 @@ class RunState:
     finished: float = 0.0
     served_models: dict[str, int] = field(default_factory=dict)
     ksy: str | None = None
+    scripts: int = 0
 
     @property
     def seconds(self) -> float:
@@ -132,13 +146,23 @@ THINK = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 
 
 def parse_blocks(text: str) -> tuple[list[str], list[dict[str, Any]], list[str]]:
-    """Return (python blocks, probe requests, problems). Reasoning a model prints in <think> tags is skipped."""
+    """Return (readers, probe requests, problems). Reasoning a model prints in <think> tags is skipped."""
+    codes, probes, problems, _ = parse_all(text)
+    return codes, probes, problems
+
+
+def parse_all(text: str) -> tuple[list[str], list[dict[str, Any]], list[str], list[str]]:
+    """Return (readers, probe requests, problems, scripts). Python without read() counts as a script."""
     text = THINK.sub("", text)
     codes: list[str] = []
     probes: list[dict[str, Any]] = []
     problems: list[str] = []
+    scripts: list[str] = []
     for lang, body in BLOCK.findall(text):
-        if lang in ("python", "py"):
+        if lang == "script" or (lang in ("python", "py") and "def read" not in body):
+            if body.strip():
+                scripts.append(body.strip() + "\n")
+        elif lang in ("python", "py"):
             if "def read" in body:
                 codes.append(body.strip() + "\n")
         else:
@@ -151,7 +175,15 @@ def parse_blocks(text: str) -> tuple[list[str], list[dict[str, Any]], list[str]]
                 probes.append(req)
             else:
                 problems.append("the probe block must be a JSON object")
-    return codes, probes, problems
+    return codes, probes, problems, scripts
+
+
+SCRIPT_OUTPUT_LIMIT = 4000
+
+
+def script_reader(script: str) -> str:
+    """Wrap a script as a reader whose output is what it prints."""
+    return "def read(data):\n" + textwrap.indent(script, "    ") + "\n    return {}\n"
 
 
 def run_probe(data: bytes, req: dict[str, Any], limit: int = 6000) -> str:
@@ -164,6 +196,16 @@ def run_probe(data: bytes, req: dict[str, Any], limit: int = 6000) -> str:
             out.append(f"hexdump {item!r}: give [offset, length]")
             continue
         out.append(f"hexdump at 0x{off:x}, {length} bytes:\n{bytescan.hexdump(data, off, length)}")
+    for item in list(req.get("decode", []))[:6]:
+        out.append(decode_view(data, item))
+    for item in list(req.get("types", []))[:3]:
+        try:
+            a = bytescan.parse_offset(item[0])
+            b = min(len(data), a + bytescan.parse_offset(item[1])) if len(item) > 1 else len(data)
+        except (ValueError, TypeError, IndexError):
+            out.append(f"types {item!r}: give [offset, length]")
+            continue
+        out.append(f"types for 0x{a:x}-0x{b:x}:\n" + bytescan.describe_guesses(bytescan.guess_types(data, a, b)))
     for v in list(req.get("find_number", []))[:8]:
         s = str(v)
         try:
@@ -184,8 +226,54 @@ def run_probe(data: bytes, req: dict[str, Any], limit: int = 6000) -> str:
         out.append(
             f"find_text {str(v)!r}: " + (", ".join(f"0x{h.offset:x} ({h.encoding})" for h in hits) or "not found")
         )
-    text = "\n\n".join(out) or "empty probe: use hexdump, find_number or find_text"
+    text = "\n\n".join(out) or "empty probe: use hexdump, decode, find_number or find_text"
     return text[:limit]
+
+
+DECODE_TYPES = {
+    "i1": "<i1",
+    "u1": "<u1",
+    "i2le": "<i2",
+    "i2be": ">i2",
+    "u2le": "<u2",
+    "u2be": ">u2",
+    "i4le": "<i4",
+    "i4be": ">i4",
+    "u4le": "<u4",
+    "u4be": ">u4",
+    "f4le": "<f4",
+    "f4be": ">f4",
+    "f8le": "<f8",
+    "f8be": ">f8",
+    "i8le": "<i8",
+    "i8be": ">i8",
+}
+
+
+def decode_view(data: bytes, item: Any) -> str:
+    """Values of one type from an offset, with their offsets."""
+    import numpy as np
+
+    try:
+        off = bytescan.parse_offset(item[0])
+        kind = str(item[1]).lower()
+        count = min(64, max(1, int(item[2]) if len(item) > 2 else 16))
+        dtype = np.dtype(DECODE_TYPES[kind])
+    except (ValueError, TypeError, IndexError, KeyError):
+        return f"decode {item!r}: give [offset, type, count] with a type from {', '.join(DECODE_TYPES)}"
+    end = min(len(data), off + count * dtype.itemsize)
+    n = max(0, (end - off) // dtype.itemsize)
+    if off >= len(data) or n == 0:
+        return f"decode at 0x{off:x}: past the end of the file ({len(data)} bytes)"
+    vals = np.frombuffer(data[off : off + n * dtype.itemsize], dtype=dtype)
+    cells = [f"0x{off + i * dtype.itemsize:x}: {float(v):.8g}" for i, v in enumerate(vals)]
+    return f"decode at 0x{off:x} as {kind}, {n} values:\n" + "\n".join(
+        "  " + "   ".join(cells[i : i + 4]) for i in range(0, n, 4)
+    )
+
+
+def probe_key(req: dict[str, Any]) -> str:
+    return json.dumps(req, sort_keys=True, default=str)
 
 
 def locate_checks(data: bytes, checks: list[Check]) -> dict[str, list[str]]:
@@ -222,7 +310,17 @@ def first_message(name: str, data: bytes, checks: list[Check], hints: list[str],
     lines += ["", "Where check values are stored as plain numbers or text (a value may also be scaled or encoded):"]
     for label, hits in located.items():
         lines.append(f"- {label}: " + ("; ".join(hits) if hits else "not stored as a plain number or text"))
-    lines += ["", "Start: probe if you need to, or send a first reader."]
+    lines += ["", "Sample types that give a smooth series in the largest data regions (smooth = likely right):"]
+    data_regions = sorted(
+        (r for r in bytescan.regions(data) if r[2] in ("low-entropy", "high-entropy")),
+        key=lambda r: r[1] - r[0],
+        reverse=True,
+    )
+    for start, end, _ in data_regions[:2]:
+        if end - start >= 512:
+            lines.append(f"Region 0x{start:x}-0x{end:x}:")
+            lines.append(bytescan.describe_guesses(bytescan.guess_types(data, start, end)))
+    lines += ["", "Start: run a script or a probe if you need to, or send a first reader."]
     return "\n".join(lines)
 
 
@@ -297,6 +395,10 @@ class DecodeRun:
         ksy_turns: int = 3,
     ) -> None:
         self.ksy_turns = ksy_turns
+        self.seen_probes: dict[str, int] = {}
+        self.seen_scripts: dict[str, int] = {}
+        self.repeats = 0
+        self.stall = 0
         self.path = path
         self.data = path.read_bytes()
         self.checks = checks
@@ -366,6 +468,7 @@ class DecodeRun:
                 "total": len(self.checks),
                 "turns": st.turns,
                 "attempts": len(st.attempts),
+                "scripts": st.scripts,
                 "seconds": round(st.seconds, 2),
                 "model_seconds": round(st.model_seconds, 2),
                 "completion_tokens": st.completion_tokens,
@@ -400,24 +503,95 @@ class DecodeRun:
                     "the reasoning short.",
                 }
                 continue
-            codes, probes, problems = parse_blocks(comp.text)
+            codes, probes, problems, scripts = parse_all(comp.text)
             replies: list[str] = list(problems)
+            for script in scripts[:3]:
+                key = script.strip()
+                if key in self.seen_scripts:
+                    replies.append(
+                        f"You ran this exact script in turn {self.seen_scripts[key]}; its output is above. "
+                        "Change the hypothesis, or write the reader."
+                    )
+                    self.repeats += 1
+                    continue
+                self.seen_scripts[key] = n
+                replies.append(self._script(script, n))
             for req in probes:
+                key = probe_key(req)
+                if key in self.seen_probes:
+                    replies.append(
+                        f"You sent this probe in turn {self.seen_probes[key]}: its result is above. "
+                        "Write a reader from what you know."
+                    )
+                    continue
+                self.seen_probes[key] = n
                 result = run_probe(self.data, req)
                 self.emit({"type": "probe", "n": n, "request": req, "result": result})
                 replies.append("Probe result:\n" + result)
             if codes:
+                previous_best = st.best.score if st.best else None
+                previous_best_attempt = st.best
                 attempt = self._attempt(codes[-1], n)
                 replies.append(feedback(attempt, len(self.data), [p.name for p in self.extra_files]))
                 if st.verified:
                     return
-            if not codes and not probes:
+                replies.append(self._progress_note(attempt, previous_best, previous_best_attempt))
+            if not codes and not probes and not scripts:
                 replies.append(
-                    "No probe or python block found. Send a ```probe``` block or a complete ```python``` reader."
+                    "No block found. Send a ```script``` to test an idea, a ```probe```, or a complete ```python``` "
+                    "reader."
                 )
             left = self._time_left()
             replies.append(f"Time left: {max(0.0, left):.0f} s.")
             messages.append({"role": "user", "content": "\n\n".join(replies)})
+
+    def _script(self, script: str, n: int) -> str:
+        """Run an analysis script on the bytes and return what it printed."""
+        run = run_reader(script_reader(script), [self.path], timeout=20)
+        printed = (run.printed or "").strip()
+        if len(printed) > SCRIPT_OUTPUT_LIMIT:
+            printed = printed[:SCRIPT_OUTPUT_LIMIT] + f"\n... ({len(run.printed)} characters, cut)"
+        error = _clean_traceback(run.error) if not run.ok else ""
+        self.emit(
+            {
+                "type": "script",
+                "n": n,
+                "code": script,
+                "ok": run.ok,
+                "output": printed,
+                "error": error[-1500:],
+                "seconds": round(run.seconds, 3),
+            }
+        )
+        self.state.scripts += 1
+        if not run.ok:
+            return f"Script failed:\n{error}" + (f"\nPrinted before the error:\n{printed}" if printed else "")
+        return "Script output:\n" + (printed or "(nothing printed)")
+
+    def _progress_note(self, attempt: Attempt, previous_best: tuple[int, int] | None, previous: Attempt | None) -> str:
+        """Best so far, a regression, or a stall: what the model needs to steer the next reader."""
+        st = self.state
+        best = st.best
+        if best is None or best.report is None:
+            return ""
+        note = f"Best so far: reader {best.n}, {best.report.matched} of {best.report.total} checks."
+        if previous is not None and previous_best is not None and attempt.score < previous_best:
+            note += (
+                f" This reader is worse than reader {previous.n}. Start again from reader {previous.n}:\n"
+                f"```python\n{previous.code}```"
+            )
+            return note
+        if attempt.score > (previous_best or (-2, 0)):
+            self.stall = 0
+            return note
+        self.stall += 1
+        if self.stall >= 5:
+            self.stall = 0
+            note += (
+                " No progress in the last five readers. Step back: probe the bytes with decode views, and "
+                "re-check the data type, byte order, start offset, record size and scale factor."
+            )
+        return note
 
     def _call(self, messages: list[dict[str, str]], n: int, phase: str) -> Completion:
         """One model turn, streamed to the browser, measured, and appended to the conversation."""

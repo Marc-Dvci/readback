@@ -364,6 +364,24 @@ const handlers = {
     p.textContent = `Looked at the bytes: ${parts.join(" · ")}`.slice(0, 220);
     div.append(p);
   },
+  script(ev, run) {
+    const div = run.turns[ev.n];
+    if (!div) return;
+    const d = document.createElement("details");
+    d.className = "attempt-line";
+    const head = ev.ok ? `Ran a script on the bytes (${ev.seconds.toFixed(2)} s)` : "A script failed";
+    d.innerHTML = `<summary class="${ev.ok ? "" : "bad"}">${head}</summary><pre class="stream" tabindex="0">${esc(ev.ok ? ev.output || "(nothing printed)" : ev.error)}</pre>`;
+    div.append(d);
+  },
+  empty(ev, run) {
+    const div = run.turns[ev.n];
+    if (!div) return;
+    const p = document.createElement("div");
+    p.className = "attempt-line warn";
+    p.textContent = "No answer this turn: the model only reasoned. Asked again.";
+    div.append(p);
+    div.classList.remove("live");
+  },
   attempt(ev, run) {
     const div = run.turns[ev.n];
     const line = document.createElement("div");

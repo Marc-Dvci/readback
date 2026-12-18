@@ -119,6 +119,9 @@ class CheckResult:
     hint: str = ""
     table: str = ""
     axis: str = ""
+    ratios: dict[str, tuple[float, float]] = field(
+        default_factory=dict
+    )  # column -> (expected / decoded, expected - decoded)
 
 
 @dataclass
@@ -154,10 +157,40 @@ class Report:
             lines.append(line)
             if r.hint:
                 lines.append(f"    {r.hint}")
+        lines.extend(self.ratio_notes())
         if self.issues:
             lines.append("Structure problems:")
             lines.extend(f"- {i}" for i in self.issues)
         return "\n".join(lines)
+
+    def ratio_notes(self) -> list[str]:
+        """When several points sit on the right axis rows, do their values differ from the decoded ones by one
+        factor (a scale to apply), by one offset, or by neither (the column is the wrong data)?"""
+        by_col: dict[str, list[tuple[float, float]]] = {}
+        for r in self.results:
+            for col, pair in r.ratios.items():
+                by_col.setdefault(col, []).append(pair)
+        notes = []
+        for col, pairs in by_col.items():
+            if len(pairs) < 2:
+                continue
+            ratios = np.array([p[0] for p in pairs])
+            diffs = np.array([p[1] for p in pairs])
+            name = col.split(".", 1)[1]
+            if np.all(np.abs(ratios / ratios[0] - 1) < 0.005):
+                notes.append(
+                    f"Every point differs from column {name!r} by the same factor, {ratios[0]:.8g}: the "
+                    "values need that scale (often stored in the header; find_number it)."
+                )
+            elif np.all(np.abs(diffs - diffs[0]) <= 1e-6 * max(1.0, float(np.abs(diffs).max())) + 1e-9):
+                notes.append(f"Every point differs from column {name!r} by the same offset, {diffs[0]:.8g}.")
+            else:
+                shown = ", ".join(f"{r:.4g}" for r in ratios)
+                notes.append(
+                    f"Points disagree on the factor to column {name!r} ({shown}): that column is not a "
+                    "scaled copy of the values. Check the sample type, the start offset and the record size."
+                )
+        return notes
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -269,9 +302,20 @@ def _close(col: Column, p: Printed) -> np.ndarray:
         return np.abs(col.num - p.value) <= p.tol
 
 
+def _axis_columns(t: Table) -> list[Column]:
+    """Columns that rise or fall steadily, the ones that can carry x."""
+    return [
+        c
+        for c in t.numeric_columns()
+        if len(c.num) >= 3
+        and np.ptp(c.num[np.isfinite(c.num)] if np.isfinite(c.num).any() else [0]) > 0
+        and _axis_ok(c)
+    ]
+
+
 def _match_point(check: Check, out: ReaderOutput) -> CheckResult:
     px, py = Printed.parse(check.x), Printed.parse(check.y)
-    best: tuple[float, str] | None = None
+    # A match may use any pair of columns; the structure checks then require the x column to be an axis.
     for t in out.tables:
         cols = t.numeric_columns()
         for cx in cols:
@@ -288,55 +332,64 @@ def _match_point(check: Check, out: ReaderOutput) -> CheckResult:
                     i = int(hit[0])
                     where = f"table {t.name!r}, row {i}: {cx.name}={cx.num[i]:.8g}, {cy.name}={cy.num[i]:.8g}"
                     return CheckResult(check, True, where, table=t.name, axis=cx.name)
-            i = int(rows[0])
-            others = [f"{c.name}={c.num[i]:.8g}" for c in cols if c is not cx and i < len(c)][:6]
-            ratios = [f"{py.value / c.num[i]:.6g}" for c in cols if c is not cx and i < len(c) and c.num[i]][:3]
-            msg = (
-                f"x={check.x} found in table {t.name!r} column {cx.name!r} row {i}; that row has "
-                f"{', '.join(others) or 'no other numbers'}; expected y={check.y}"
-                + (f" (expected / decoded = {', '.join(ratios)})" if ratios else "")
-            )
-            best = best or (0.0, msg)
-    if best:
-        return CheckResult(check, False, hint=best[1])
+    hint, ratios = _point_hint(check, px, py, out)
+    return CheckResult(check, False, hint=hint, ratios=ratios)
+
+
+def _point_hint(
+    check: Check, px: Printed, py: Printed, out: ReaderOutput
+) -> tuple[str, dict[str, tuple[float, float]]]:
+    """Why a point did not match, looking first at the columns that can be an axis."""
+    axes = [(t, c) for t in out.tables for c in _axis_columns(t)]
+    for t, cx in axes:
+        rows = np.flatnonzero(_close(cx, px))
+        if not len(rows):
+            continue
+        i = int(rows[0])
+        others = [c for c in t.numeric_columns() if c is not cx and i < len(c)]
+        vals = ", ".join(f"{c.name}={c.num[i]:.8g}" for c in others[:6]) or "no other numbers"
+        ratios = {f"{t.name}.{c.name}": (py.value / c.num[i], py.value - c.num[i]) for c in others[:3] if c.num[i]}
+        shown = [f"{k.split('.', 1)[1]}: {r:.6g}" for k, (r, _) in ratios.items()]
+        return (
+            f"x={check.x} is in axis column {cx.name!r} (table {t.name!r}, row {i}); that row has {vals}; "
+            f"expected y={check.y}" + (f". Expected / decoded: {', '.join(shown)}" if shown else ""),
+            ratios,
+        )
+    return _point_hint_no_x(check, px, py, out, axes), {}
+
+
+def _point_hint_no_x(
+    check: Check, px: Printed, py: Printed, out: ReaderOutput, axes: list[tuple[Table, Column]]
+) -> str:
     for t in out.tables:
-        cols = t.numeric_columns()
-        for cy in cols:
+        for cy in t.numeric_columns():
             rows = np.flatnonzero(_close(cy, py))
-            if len(rows):
-                i = int(rows[0])
-                xs = [f"{c.name}={c.num[i]:.8g}" for c in cols if c is not cy and i < len(c)][:4]
-                return CheckResult(
-                    check,
-                    False,
-                    hint=(
-                        f"y={check.y} found in table {t.name!r} column {cy.name!r} row {i}, but x there is "
-                        f"{', '.join(xs) or 'missing'}; expected x={check.x} (check the axis: start, step, units)"
-                    ),
-                )
-    nearest = _nearest_x(out, px)
-    return CheckResult(check, False, hint=nearest or "no decoded table has numeric columns")
-
-
-def _nearest_x(out: ReaderOutput, px: Printed) -> str:
-    best: tuple[float, str] | None = None
-    for t in out.tables:
-        for c in t.numeric_columns():
-            if not len(c.num):
+            if not len(rows):
                 continue
-            with np.errstate(invalid="ignore"):
-                d = np.abs(c.num - px.value)
-            if not np.isfinite(d).any():
+            i = int(rows[0])
+            xs = [f"{c.name}={c.num[i]:.8g}" for c in _axis_columns(t) if c is not cy and i < len(c)]
+            if not xs:
                 continue
-            i = int(np.nanargmin(d))
-            cand = (
-                float(d[i]),
-                f"x={px.text} not found; closest: table {t.name!r} column {c.name!r} row {i} = "
-                f"{c.num[i]:.8g} (range {np.nanmin(c.num):.6g} to {np.nanmax(c.num):.6g})",
+            first = next(c for c in _axis_columns(t) if c is not cy)
+            ratio = first.num[i] / px.value if px.value else 0.0
+            return (
+                f"y={check.y} is in column {cy.name!r} (table {t.name!r}, row {i}), where the axis says "
+                f"{', '.join(xs)} instead of x={check.x}"
+                + (f" (decoded / expected = {ratio:.6g}: check the axis start, step and units)" if ratio else "")
             )
-            if best is None or cand[0] < best[0]:
-                best = cand
-    return best[1] if best else ""
+    if not axes:
+        if not any(t.numeric_columns() for t in out.tables):
+            return "no decoded table has numeric columns"
+        return (
+            "no column rises or falls steadily, so there is no axis for x: put the axis (time, wavelength, or "
+            "index times step) in its own column, in the same rows as the values"
+        )
+    t, cx = axes[0]
+    finite = cx.num[np.isfinite(cx.num)]
+    return (
+        f"x={check.x} is outside the axis column {cx.name!r} (table {t.name!r}), which runs from "
+        f"{finite[0]:.8g} to {finite[-1]:.8g} over {len(finite)} rows (check the axis start, step and units)"
+    )
 
 
 def _cell_mask(col: Column, value: str) -> np.ndarray:
