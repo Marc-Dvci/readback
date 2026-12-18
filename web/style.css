@@ -745,3 +745,8 @@ table.batch th {
   text-decoration: underline;
   outline: none;
 }
+
+/* The hidden attribute always wins over a display rule. */
+[hidden] {
+  display: none !important;
+}

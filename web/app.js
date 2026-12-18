@@ -15,13 +15,20 @@ const state = {
 
 // ---------------------------------------------------------------- setup
 
+// A static copy of the app (scripts/build_static.py) has no server: each GET answer is a .json file and a saved
+// run's events are replayed here, at their recorded pace.
+function api(path) {
+  return state.health && state.health.static ? `${path}.json` : path;
+}
+
 async function init() {
-  const [health, cases, runs] = await Promise.all([
-    fetch("api/health").then((r) => r.json()),
-    fetch("api/cases").then((r) => r.json()),
-    fetch("api/runs").then((r) => r.json()),
-  ]);
+  const health = await fetch("api/health").then((r) => r.json());
   state.health = health;
+  const [cases, runs] = await Promise.all([
+    fetch(api("api/cases")).then((r) => r.json()),
+    fetch(api("api/runs")).then((r) => r.json()),
+  ]);
+  if (health.static) $("photo-label").hidden = true;
   state.cases = cases;
   renderStatus();
   const sel = $("sample");
@@ -44,7 +51,7 @@ function renderStatus() {
   const h = state.health;
   $("server-status").innerHTML = h.live
     ? `<span class="dot on"></span>live · ${esc(h.model)}`
-    : `<span class="dot"></span>saved runs · no model key on this server`;
+    : `<span class="dot"></span>saved runs · ${h.static ? "run it yourself to decode your own files" : "no model key on this server"}`;
 }
 
 function renderSaved(runs) {
@@ -295,7 +302,7 @@ function resetRun() {
 async function openRun(id, opts) {
   resetRun();
   highlightSaved(id);
-  const info = await fetch(`api/runs/${id}`).then((r) => r.json());
+  const info = await fetch(api(`api/runs/${id}`)).then((r) => r.json());
   const run = state.run;
   run.id = id;
   run.saved = info.saved;
@@ -308,6 +315,10 @@ async function openRun(id, opts) {
     note.hidden = false;
     note.innerHTML = `Saved run from ${esc(when)} · it took ${took}${run.speed ? ` · playing at ${run.speed}×` : ""} · <a href="?run=${id}&speed=0">show it all now</a>`;
   }
+  if (state.health.static) {
+    state.source = replay(id, run.speed);
+    return;
+  }
   const src = new EventSource(`api/runs/${id}/events?speed=${run.speed}`);
   state.source = src;
   src.onmessage = (m) => handle(JSON.parse(m.data));
@@ -318,6 +329,28 @@ async function openRun(id, opts) {
   src.onerror = () => {
     if (state.run && state.run.done) src.close();
   };
+}
+
+function replay(id, speed) {
+  const ctl = { closed: false, close() { this.closed = true; } };
+  fetch(`api/runs/${id}/events.jsonl`)
+    .then((r) => r.text())
+    .then(async (text) => {
+      let last = 0;
+      for (const line of text.split("\n")) {
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (speed > 0 && typeof ev.t === "number") {
+          const gap = Math.min(Math.max(0, ev.t - last) / speed, 2.0);
+          last = ev.t;
+          if (gap > 0) await new Promise((res) => setTimeout(res, gap * 1000));
+        }
+        if (ctl.closed) return;
+        handle(ev);
+      }
+      stopTimer();
+    });
+  return ctl;
 }
 
 function handle(ev) {
@@ -507,7 +540,7 @@ const handlers = {
     }
     if (ev.chart) drawChart(ev.chart);
     if (ev.verified) {
-      $("batch").hidden = false;
+      $("batch").hidden = !!state.health.static;
       const c = state.cases.find((x) => x.id === run.caseId);
       $("batch-sample").hidden = !(c && c.has_sibling);
     }

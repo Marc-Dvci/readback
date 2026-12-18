@@ -39,6 +39,7 @@ def main() -> None:
     one_shot = sum(1 for r in one["rows"] if r["expect"] == "verified" and r["verified"])
     files = uf["files"]
     budget = uf["budget_s"]
+
     # Every second, so the steps land where each file was verified.
     def dense(rows: list[dict[str, object]]) -> list[list[float]]:
         times = sorted(float(r["seconds"]) for r in rows if r.get("verified") and r.get("seconds") is not None)

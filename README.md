@@ -25,7 +25,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 | Criterion | Where it is answered |
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 208 tests, three controls that must fail |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 209 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The film](https://www.youtube.com/watch?v={{VIDEO_ID}}), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -173,7 +173,7 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 208 tests, in random order,
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 209 tests, in random order,
 with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 
