@@ -273,3 +273,11 @@ def test_an_x_between_rows_says_the_step_is_wrong() -> None:
     t = signal([0.0, 0.5, 1.0, 1.5], [1.0, 2.0, 3.0, 4.0])
     r = match(Check("point", x="0.70", y="9"), out(t))
     assert "the step is 0.5 over 4 rows" in r.hint
+
+
+def test_photo_extraction_keeps_only_well_formed_checks() -> None:
+    from app.photo import parse_extraction
+
+    ex = parse_extraction('Here: {"checks": [{"kind": "number", "value": "254"}, {"kind": "colour"}], "hints": []}')
+    assert ex.checks == [{"kind": "number", "note": "", "value": "254"}] and ex.dropped == 1
+    assert parse_extraction("no json here").checks == []

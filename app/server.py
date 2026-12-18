@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from . import photo as photo_module
 from .agent import Budget
 from .checks import Check
 from .export import safe_name, table_csv
@@ -148,6 +149,34 @@ async def start_run(
     llms: list[LLM] = [FireworksLLM(e) for e in lane_endpoints(ep, LANES)]
     run = registry.start(name, data, check_list, hint_list, llms, Budget(seconds=seconds), extras, case_id)
     return {"id": run.id}
+
+
+MAX_PHOTO = 10 * 1024 * 1024
+
+
+@app.post("/api/extract")
+async def extract_photo(photo: Annotated[UploadFile, File()]) -> dict[str, Any]:
+    """Read the values a user can still see from a photo. The user confirms them before any decode."""
+    ep = _endpoint()
+    if ep is None:
+        raise HTTPException(503, "This server has no model key. Type the values instead.")
+    mime = (photo.content_type or "").lower()
+    if mime not in photo_module.MIME:
+        raise HTTPException(415, "a PNG, JPEG, WebP or GIF image")
+    data = await photo.read(MAX_PHOTO + 1)
+    if len(data) > MAX_PHOTO or not data:
+        raise HTTPException(413, "images up to 10 MB")
+    try:
+        result = await asyncio.to_thread(photo_module.extract, data, mime, ep)
+    except Exception as e:  # noqa: BLE001 - any model failure becomes a clear message
+        raise HTTPException(502, f"the photo could not be read: {type(e).__name__}") from e
+    return {
+        "checks": result.checks,
+        "hints": result.hints,
+        "dropped": result.dropped,
+        "model": result.model,
+        "seconds": result.seconds,
+    }
 
 
 def _run(run_id: str) -> Run:

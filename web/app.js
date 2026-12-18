@@ -238,6 +238,33 @@ $("go").addEventListener("click", async () => {
   openRun(body.id, { speed: 0 });
 });
 
+$("photo").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const status = $("photo-status");
+  status.textContent = "Reading the photo…";
+  const fd = new FormData();
+  fd.append("photo", f);
+  const r = await fetch("api/extract", { method: "POST", body: fd });
+  const body = await r.json();
+  e.target.value = "";
+  if (!r.ok) {
+    status.textContent = body.detail || "The photo could not be read.";
+    return;
+  }
+  for (const c of body.checks) state.checks.push({ ...c, note: `from the photo${c.note ? ": " + c.note : ""}` });
+  if (body.hints && body.hints.length) {
+    const h = $("hints");
+    h.value = [h.value.trim(), ...body.hints].filter(Boolean).join("\n");
+  }
+  renderChecksEditor();
+  updateGo();
+  status.textContent = `${body.checks.length} values read in ${body.seconds} s by ${shortModel(body.model)}. Check each one before decoding.`;
+});
+$("photo-label").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") $("photo").click();
+});
+
 // ---------------------------------------------------------------- a run
 
 function resetRun() {

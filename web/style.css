@@ -726,3 +726,22 @@ table.batch th {
 .run-note a {
   color: var(--green);
 }
+
+.photo-btn {
+  display: inline-block;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--green);
+  margin: 0 0 0.5rem;
+  padding: 0.2rem 0;
+}
+
+.photo-btn input {
+  display: none;
+}
+
+.photo-btn:hover,
+.photo-btn:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}

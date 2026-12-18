@@ -159,3 +159,24 @@ def test_too_many_live_decodes_are_refused(live: list[list[str]], client: TestCl
     server.registry.live = server.MAX_LIVE
     r = client.post("/api/runs", data={"checks": json.dumps(FID_CHECKS), "case_id": "chemstation-fid-2019"})
     assert r.status_code == 429
+
+
+def test_a_photo_becomes_checks_the_user_can_confirm(
+    live: list[list[str]], client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import photo
+
+    reply = (
+        '{"checks": [{"kind": "text", "value": "DD-ALK6B.M", "note": "method"},'
+        ' {"kind": "point", "x": "6.049", "y": "820.383"}, {"kind": "point", "x": "six"}],'
+        ' "hints": ["DAD signal at 254 nm"]}'
+    )
+    monkeypatch.setattr(photo, "extract", lambda data, mime, ep: photo.parse_extraction(reply))
+    r = client.post("/api/extract", files={"photo": ("p.png", b"\x89PNG fake", "image/png")})
+    body = r.json()
+    assert r.status_code == 200 and len(body["checks"]) == 2 and body["dropped"] == 1
+    assert body["hints"] == ["DAD signal at 254 nm"]
+
+
+def test_a_photo_needs_an_image_and_a_key(client: TestClient) -> None:
+    assert client.post("/api/extract", files={"photo": ("p.png", b"x", "image/png")}).status_code == 503
