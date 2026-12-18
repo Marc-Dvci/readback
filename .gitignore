@@ -26,3 +26,7 @@ data/runs/
 eval/runs/dev*/
 eval/results/*dev*
 data/mitdb/
+eval/runs/*-1017/
+eval/runs/nexus-auto/
+eval/results/*-1017*
+eval/results/nexus-auto.*
