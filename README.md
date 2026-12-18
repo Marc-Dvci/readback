@@ -4,7 +4,7 @@
 keeps rewriting it until the decoded values match what you can still see.**
 
 [![Tests](https://github.com/Marc-Dvci/readback/actions/workflows/tests.yml/badge.svg)](https://github.com/Marc-Dvci/readback/actions/workflows/tests.yml)
-[![Decision core coverage](https://img.shields.io/badge/decision%20core%20coverage-{{COVERAGE}}%25-brightgreen)](#run-it)
+[![Decision core coverage](https://img.shields.io/badge/decision%20core%20coverage-94%25-brightgreen)](#run-it)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [![Watch the film: Readback](docs/film_thumbnail.jpg)](https://www.youtube.com/watch?v={{VIDEO_ID}})
@@ -15,7 +15,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 | Track | Built with | Headline result |
 |---|---|---|
-| Indie | Fireworks Nexus (Nexus Auto), DeepSeek V4.1 Flash Ultra-fast | {{HEADLINE}} |
+| Indie | Fireworks Nexus, DeepSeek V4.1 Flash Ultra-fast | Same model and budget: 5 of 9 files verified on Ultra-fast, 3 of 9 on standard |
 
 [For judges](#for-judges) · [See it work](#see-it-work) · [How it works](#how-it-works) ·
 [Results](#results) · [Run it](#run-it)
@@ -24,8 +24,8 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 | Criterion | Where it is answered |
 |---|---|
-| User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): {{VERIFIED_COUNT}} real files in six old formats decoded and verified |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), {{TEST_COUNT}} tests, three controls that must fail |
+| User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 208 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The film](https://www.youtube.com/watch?v={{VIDEO_ID}}), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -60,7 +60,7 @@ model.
 
 1. **Byte scan.** Plain code reads the file first: embedded text, where the user's values are stored as plain
    numbers, and which sample type (float64, interleaved int16, ...) gives a smooth series in each data region.
-2. **The loop.** The model on Fireworks, through Nexus, sends three kinds of block: a probe (hex dumps, typed views),
+2. **The loop.** The model on Fireworks Ultra-fast, through Nexus, sends three kinds of block: a probe (hex dumps, typed views),
    a script (analysis code run on the bytes), or a complete reader. Turns are fast, with reasoning off; on the second
    turn and whenever progress stalls, the model thinks for a bounded budget of about 4,000 tokens first.
 3. **The sandbox.** Every script and reader runs in a fresh Python process: only standard-library parsing modules,
@@ -70,9 +70,13 @@ model.
    half a unit of the last digit), by value, whatever the model names its columns. Points must sit on a real axis.
    When a check fails, the hint says why: the value is a few rows away, every point differs by one factor, or the
    factors disagree and the sample type is wrong.
-5. **Refusals.** A reader that writes a user's value into its code, or carries a long byte or hex constant (which
-   can turn any bytes into the expected text), is refused.
-6. **What you keep.** `reader.py` (standard library only, with a command line for whole folders), the data as CSV,
+5. **One value kept back.** The model never sees one of the user's values. A reader that only fits the values it
+   was shown fails it, and the model is told so without being told the value.
+6. **Refusals.** A reader that writes a user's value into its code, carries a long byte or hex constant (which can
+   turn any bytes into the expected text), or carries a fitted number such as `1640.08`, is refused.
+7. **Racing attempts.** In the app, two independent attempts at different temperatures race on each file; the first
+   verified reader wins.
+8. **What you keep.** `reader.py` (standard library only, with a command line for whole folders), the data as CSV,
    the header fields as JSON, and a Kaitai Struct `.ksy` spec, compiled with the official compiler and checked to
    cover the bytes the reader reads.
 
@@ -80,9 +84,9 @@ model.
 
 | Product | What it does here | Why it is needed |
 |---|---|---|
-| Nexus Auto (`auto`) | Every model call in the product goes through Nexus: decode turns, thinking turns, the `.ksy` step | One key and one model id; Nexus serves each turn with DeepSeek V4.1 Flash on Ultra-fast |
-| Ultra-fast inference | {{TPS}} tokens per second in the decode loop | A decode is a chain of {{TURNS}} dependent turns: speed turns into more write-test-fix cycles within the same budget |
-| Nexus with Claude Code | Build tasks run through Nexus Auto, open and closed models (the web app's minimal restyle, the command line) | The coding agent on the same router as the product |
+| Ultra-fast inference, through my Nexus key | The decode loop: every script, reader, thinking turn and `.ksy` turn runs on DeepSeek V4.1 Flash Ultra-fast, about 1,300 tokens per second | A decode is a chain of dependent turns (up to 150 in 3 minutes): speed turns into more write-test-fix cycles, and more files verified |
+| Nexus Auto (`auto`) | Reads the values from a photo of the printout or the old screen | One model id for a vision task; it served DeepSeek V4.1 Flash Ultra-fast in 1.4 s |
+| Nexus with Claude Code | Build tasks ran through Nexus Auto, open and closed models: the web app's minimal restyle and the command line, reviewed and committed | The coding agent on the same router as the product |
 
 ## What it will not do
 
@@ -93,7 +97,58 @@ model.
 
 ## Results
 
-{{RESULTS}}
+The case set: 9 real files in 6 old formats, each with an open-source reference reader that the agent never sees,
+plus 3 controls that must end in **cannot verify** ([cases/README.md](cases/README.md)). Every run below keeps one
+of the user's values back from the model: a reader is verified only if it reproduces that value too.
+
+![Files verified within the time budget: Ultra-fast reaches 5 of 9 files by 45 seconds; standard reaches 3 of 9 by
+104 seconds; one answer with no loop verifies 2](docs/results.png)
+
+**Speed changes the outcome.** Same model weights (DeepSeek V4.1 Flash 1017), same prompts, same 3 minutes per
+file ([comparison](eval/results/compare-standard-ultrafast.md)):
+
+| | Standard | Ultra-fast |
+|---|---|---|
+| Files verified | 3 of 9 | **5 of 9** |
+| Controls ending in cannot verify | 3 of 3 | 3 of 3 |
+| Median output speed | 245 tokens/s | 1,324 tokens/s |
+| Model turns in the budget, all files | 332 | 708 |
+| ECG record (MIT-BIH format 212) | verified in 19 s | verified in 8 s |
+| 4-channel patch-clamp recording (ABF 1.8) | verified in 104 s | verified in 16 s |
+| FT-IR and Raman spectra (Galactic SPC) | not verified | verified in 40 s and 43 s |
+
+**The loop is the product.** The same Ultra-fast model, given the same first view of each file and asked for one
+reader with no feedback, verifies 2 of 9 files ([baseline](eval/results/one-shot.md)).
+
+**The reader then works alone.** The ECG reader that Ultra-fast wrote in 8 seconds, from four values on a printout,
+decoded all **48 records of the MIT-BIH Arrhythmia Database: 62,400,000 of 62,400,000 samples equal to the
+reference reader, 93.6 MB in 73 s, with no model** ([folder decode](eval/results/folder-mitbih.md)).
+
+**Verified means every value you gave, not every value in the file.** Scored against the reference readers, the
+verified readers reproduced every value of the ECG, the two spectra and the dBase table. The Ultra-fast reader for
+the 4-channel recording reproduced the values it was checked on but 7,603 of 160,000 values overall; the standard
+run's reader for the same file got all 160,000. Give Readback values from every channel you care about.
+
+| File | Format | Ultra-fast, 3 minutes | Hidden values reproduced |
+|---|---|---|---|
+| ECG record 100 | MIT-BIH format 212, no header | verified in 8 s | 1,300,000 of 1,300,000 |
+| Country table | dBase III | verified in 3 s | 5,487 of 5,487 |
+| FT-IR spectrum | Galactic SPC | verified in 40 s | 3,552 of 3,552 |
+| Raman spectrum | Galactic SPC | verified in 43 s | 7,264 of 7,264 |
+| Patch-clamp, 4 channels | Axon ABF 1.8 | verified in 16 s | 7,603 of 160,000 |
+| Current-clamp ramp | Axon ABF 2.6 | not verified | - |
+| GC run, 2019 | Agilent ChemStation (float, scaled) | not verified | - |
+| HPLC runs, 2006 and 2018 | Agilent ChemStation (delta-compressed) | not verified | - |
+| Random bytes, truncated file, wrong file | controls | cannot verify, 3 of 3 | - |
+
+Reproduce: `python -m eval.run_eval --label ultrafast --model accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast --budget 180`
+(and `--label standard` with `accounts/fireworks/models/deepseek-v4p1-flash-1017`), then
+`python -m eval.compare standard ultrafast`. Every run's full transcript is in [`eval/runs/`](eval/runs) and is
+re-scored offline with `--rescore`.
+
+> [!IMPORTANT]
+> What is real: the case files are public research and archive files (sources and licences in
+> [cases/README.md](cases/README.md)); every number on this page comes from the runs saved in this repository.
 
 ## Run it
 
@@ -118,8 +173,8 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. {{TEST_COUNT}} tests, in random order,
-with no network and no key; they cover {{COVERAGE}} % of the decision core's lines and {{BRANCH_COVERAGE}} % of its
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 208 tests, in random order,
+with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 
 ## Claims
