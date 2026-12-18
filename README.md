@@ -7,9 +7,11 @@ keeps rewriting it until the decoded values match what you can still see.**
 [![Decision core coverage](https://img.shields.io/badge/decision%20core%20coverage-94%25-brightgreen)](#run-it)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[![Watch the film: Readback](docs/film_thumbnail.jpg)](https://www.youtube.com/watch?v={{VIDEO_ID}})
+[![Readback decoding an ECG record with no header: the byte map lights up as the reader reads it, the decoded trace
+passes through four values from a printed strip, and the verdict reads verified](docs/ecg.gif)](https://huggingface.co/spaces/ab1221/readback)
 
-**[Watch the film](https://www.youtube.com/watch?v={{VIDEO_ID}})**
+**[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes on Fireworks Ultra-fast, in your
+browser, no sign-in.
 
 In IT audits I worked on, I met data that only one old program could still read. Readback is the tool I wanted then.
 
@@ -26,22 +28,19 @@ In IT audits I worked on, I met data that only one old program could still read.
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
 | Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 214 tests, three controls that must fail |
-| Presentation and demo (25 %) | [The film](https://www.youtube.com/watch?v={{VIDEO_ID}}), [See it work](#see-it-work) |
+| Presentation and demo (25 %) | [The demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
 ## See it work
 
 **[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes, run on Fireworks Ultra-fast and
-played back in your browser. No sign-in. To decode your own files, [run it](#run-it) with your own key.
+played back in your browser. To decode your own files, [run it](#run-it) with your own key.
 
-An ambulatory ECG record in MIT-BIH format 212: no header, 1,950,000 bytes, two 12-bit leads packed into three
-bytes. Four values read off a printed strip; the reader reproduces all four, including the one kept back from the
-model, in 13 seconds, and a Kaitai Struct spec follows in under a second.
+At the top of this page: an ambulatory ECG record in MIT-BIH format 212. No header, 1,950,000 bytes, two 12-bit
+leads packed into three bytes. Four values are read off a printed strip. The reader reproduces all four, including
+the one kept back from the model, in 13 seconds; a Kaitai Struct spec follows in under a second.
 
-![Readback decoding an ECG record: the byte map lights up as the reader reads it, the decoded trace passes through
-the four values from the printout, and the verdict reads verified in 13 seconds](docs/ecg.gif)
-
-The same values put on 4,032 random bytes. In 177 seconds the model writes 37 readers in 300 turns; none
+Below: the same kind of values on 4,032 random bytes. In 177 seconds the model writes 37 readers in 300 turns; none
 reproduces the values, and Readback says so: **cannot verify**. A wrong reader never ships.
 
 ![Readback on random bytes: readers fail the checks one after another and the verdict reads cannot verify, with each
