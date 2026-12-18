@@ -1,0 +1,198 @@
+"""Deterministic views of a file's bytes: hex dumps, embedded text, where a known value is stored, and entropy.
+
+The agent asks for these views; nothing here calls a model.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+
+import numpy as np
+
+NUMERIC_TYPES: tuple[tuple[str, str], ...] = (
+    ("int16le", "<i2"),
+    ("int16be", ">i2"),
+    ("uint16le", "<u2"),
+    ("uint16be", ">u2"),
+    ("int32le", "<i4"),
+    ("int32be", ">i4"),
+    ("uint32le", "<u4"),
+    ("uint32be", ">u4"),
+    ("float32le", "<f4"),
+    ("float32be", ">f4"),
+    ("float64le", "<f8"),
+    ("float64be", ">f8"),
+)
+
+
+@dataclass(frozen=True)
+class Hit:
+    offset: int
+    encoding: str
+    value: float | str
+
+
+def hexdump(data: bytes, offset: int = 0, length: int = 256, width: int = 16) -> str:
+    """Classic hex dump: offset, hex bytes, printable ASCII."""
+    offset = max(0, min(offset, len(data)))
+    end = min(len(data), offset + max(0, length))
+    lines = []
+    for row in range(offset - offset % width, end, width):
+        chunk = data[max(row, offset) : min(row + width, end)]
+        pad = max(row, offset) - row
+        hexpart = "   " * pad + " ".join(f"{b:02x}" for b in chunk)
+        text = " " * pad + "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+        lines.append(f"{row:08x}  {hexpart:<{width * 3 - 1}}  |{text}|")
+    return "\n".join(lines)
+
+
+_ASCII_RUN = re.compile(rb"[\x20-\x7e]{4,}")
+_UTF16_RUN = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+
+
+def strings(data: bytes, min_len: int = 4, limit: int = 200) -> list[Hit]:
+    """Printable runs in ASCII and in UTF-16LE, in file order."""
+    found: list[Hit] = []
+    for m in _ASCII_RUN.finditer(data):
+        if len(m.group()) >= min_len:
+            found.append(Hit(m.start(), "ascii", m.group().decode("ascii")))
+    for m in _UTF16_RUN.finditer(data):
+        text = m.group().decode("utf-16le")
+        if len(text) >= min_len:
+            found.append(Hit(m.start(), "utf16le", text))
+    found.sort(key=lambda h: (h.offset, h.encoding))
+    return found[:limit]
+
+
+def locate_text(data: bytes, text: str, limit: int = 8) -> list[Hit]:
+    """Where a text is stored: ASCII or Latin-1, UTF-16LE and UTF-16BE, ignoring case."""
+    hits: list[Hit] = []
+    if not text:
+        return hits
+    for enc in ("latin-1", "utf-16le", "utf-16be"):
+        try:
+            needle = text.encode(enc)
+        except UnicodeEncodeError:
+            continue
+        pattern = re.compile(re.escape(needle), re.IGNORECASE) if enc == "latin-1" else re.compile(re.escape(needle))
+        for m in pattern.finditer(data):
+            hits.append(Hit(m.start(), "ascii" if enc == "latin-1" else enc, text))
+            if len(hits) >= limit:
+                return hits
+    return hits
+
+
+def locate_number(data: bytes, value: float, tol: float, limit_per_type: int = 6) -> list[Hit]:
+    """Where a number is stored, trying 16, 32 and 64-bit integers and floats in both byte orders.
+
+    Integers are tried only when the value is a whole number. Floats match within `tol`.
+    """
+    hits: list[Hit] = []
+    buf = np.frombuffer(data, dtype=np.uint8)
+    whole = abs(value - round(value)) <= 1e-12 and abs(value) < 2**63
+    for name, dtype in NUMERIC_TYPES:
+        dt = np.dtype(dtype)
+        is_float = dt.kind == "f"
+        if not is_float and not whole:
+            continue
+        if not is_float:
+            info = np.iinfo(dt)
+            if not info.min <= round(value) <= info.max:
+                continue
+        found = 0
+        for align in range(dt.itemsize):
+            n = (len(buf) - align) // dt.itemsize
+            if n <= 0:
+                continue
+            arr = buf[align : align + n * dt.itemsize].view(dt)
+            if is_float:
+                with np.errstate(invalid="ignore", over="ignore"):
+                    mask = np.abs(arr.astype(np.float64) - value) <= tol
+                mask &= np.isfinite(arr)
+            else:
+                mask = arr == round(value)
+            for idx in np.flatnonzero(mask)[: limit_per_type - found]:
+                off = align + int(idx) * dt.itemsize
+                hits.append(Hit(off, name, float(arr[idx])))
+                found += 1
+            if found >= limit_per_type:
+                break
+    hits.sort(key=lambda h: h.offset)
+    return hits
+
+
+def entropy_profile(data: bytes, block: int = 256) -> list[float]:
+    """Shannon entropy (bits per byte) of each block."""
+    out = []
+    for start in range(0, len(data), block):
+        chunk = data[start : start + block]
+        counts = np.bincount(np.frombuffer(chunk, dtype=np.uint8), minlength=256)
+        p = counts[counts > 0] / len(chunk)
+        out.append(float(-(p * np.log2(p)).sum()))
+    return out
+
+
+def regions(data: bytes, block: int = 256) -> list[tuple[int, int, str]]:
+    """Group blocks into runs of similar content: zero padding, text, low entropy, high entropy."""
+    if not data:
+        return []
+    labels = []
+    for start, h in zip(range(0, len(data), block), entropy_profile(data, block), strict=True):
+        chunk = data[start : start + block]
+        printable = sum(1 for b in chunk if 32 <= b < 127) / len(chunk)
+        if not any(chunk):
+            labels.append("zeros")
+        elif printable > 0.85:
+            labels.append("text")
+        elif h < 4.0:
+            labels.append("low-entropy")
+        else:
+            labels.append("high-entropy")
+    out: list[tuple[int, int, str]] = []
+    for i, label in enumerate(labels):
+        start = i * block
+        end = min(len(data), start + block)
+        if out and out[-1][2] == label:
+            out[-1] = (out[-1][0], end, label)
+        else:
+            out.append((start, end, label))
+    return out
+
+
+def magic(data: bytes) -> str:
+    head = data[:16]
+    return " ".join(f"{b:02x}" for b in head) + f"  |{''.join(chr(b) if 32 <= b < 127 else '.' for b in head)}|"
+
+
+def summary(data: bytes, name: str, head: int = 512, max_strings: int = 40) -> str:
+    """The first view the agent gets of a file."""
+    parts = [f"File: {name}", f"Size: {len(data)} bytes (0x{len(data):x})", f"First bytes: {magic(data)}", ""]
+    parts.append(f"Hex dump of the first {min(head, len(data))} bytes:")
+    parts.append(hexdump(data, 0, head))
+    parts.append("")
+    parts.append("Regions (256-byte blocks):")
+    for start, end, label in regions(data)[:40]:
+        parts.append(f"  0x{start:06x}-0x{end:06x}  {label}  ({end - start} bytes)")
+    found = strings(data, limit=max_strings)
+    if found:
+        parts.append("")
+        parts.append("Text found in the file (offset, encoding, text):")
+        for h in found:
+            text = str(h.value)
+            parts.append(f"  0x{h.offset:06x}  {h.encoding:8s} {text[:80]!r}")
+    return "\n".join(parts)
+
+
+def parse_offset(value: object) -> int:
+    """Offsets from the agent may be ints or strings like '0x1a0'."""
+    if isinstance(value, bool):
+        raise ValueError("offset must be a number")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return int(value)
+    if isinstance(value, str):
+        return int(value.strip(), 0)
+    raise ValueError(f"not an offset: {value!r}")

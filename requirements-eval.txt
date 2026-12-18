@@ -1,6 +1,6 @@
 # Evaluation only: the open-source reference readers that build and score the case set (Python 3.12).
 -r requirements.txt
-numpy==2.5.5
+
 rainbow-api==1.10.0
 pyabf==2.3.8
 wfdb==6.3.0

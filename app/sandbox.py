@@ -1,0 +1,147 @@
+"""Run model-written reader code away from the server process: a fresh interpreter, a time limit, checked imports.
+
+The parent checks the code's imports before starting anything, so a refused module costs no process start. The
+child (app/sandbox_runner.py) enforces the same allowlist at run time and blocks files, network and processes.
+"""
+
+from __future__ import annotations
+
+import ast
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .output import ReaderOutput, decode
+
+RUNNER = Path(__file__).resolve().with_name("sandbox_runner.py")
+ALLOWED_IMPORTS = frozenset(
+    {
+        "struct",
+        "math",
+        "datetime",
+        "re",
+        "zlib",
+        "io",
+        "array",
+        "itertools",
+        "collections",
+        "functools",
+        "codecs",
+        "binascii",
+        "bisect",
+        "decimal",
+        "fractions",
+        "statistics",
+        "string",
+        "typing",
+        "dataclasses",
+        "enum",
+        "calendar",
+        "operator",
+        "base64",
+        "lzma",
+        "bz2",
+        "gzip",
+        "time",
+        "copy",
+        "heapq",
+        "numbers",
+        "abc",
+        "__future__",
+    }
+)
+FORBIDDEN_NAMES = frozenset({"open", "exec", "eval", "compile", "__import__", "globals", "breakpoint", "input"})
+
+
+@dataclass
+class RunResult:
+    ok: bool
+    outputs: list[ReaderOutput] = field(default_factory=list)
+    coverage: list[list[tuple[int, int]]] = field(default_factory=list)
+    error: str = ""
+    printed: str = ""
+    seconds: float = 0.0
+
+
+def check_code(code: str) -> str | None:
+    """Static check before running: it must parse, define read(), and import only allowed modules."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        return f"SyntaxError: {e.msg} (line {e.lineno})"
+    defines_read = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".")[0]
+                if top not in ALLOWED_IMPORTS:
+                    return f"import of {alias.name!r} is not allowed: use only {', '.join(sorted(ALLOWED_IMPORTS))}"
+        elif isinstance(node, ast.ImportFrom):
+            top = (node.module or "").split(".")[0]
+            if node.level or top not in ALLOWED_IMPORTS:
+                return f"import from {node.module!r} is not allowed: use only the standard library parsing modules"
+        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+            return f"{node.id}() is not available to readers: the file's bytes arrive as the argument of read()"
+        elif (
+            isinstance(node, ast.Attribute) and node.attr.startswith("__") and node.attr not in {"__init__", "__name__"}
+        ):
+            return f"attribute {node.attr!r} is not allowed in readers"
+        elif isinstance(node, ast.FunctionDef) and node.name == "read" and node.col_offset == 0:
+            defines_read = True
+    if not defines_read:
+        return "the code must define a top-level function read(data) that returns a dict"
+    return None
+
+
+def run_reader(code: str, files: list[Path], timeout: float = 20.0) -> RunResult:
+    """Run `read()` on each file in a child interpreter. Every file must decode for the run to count as ok."""
+    problem = check_code(code)
+    if problem:
+        return RunResult(ok=False, error=problem)
+    started = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix="readback-") as tmp:
+        tmpdir = Path(tmp)
+        reader = tmpdir / "reader.py"
+        reader.write_text(code, encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k in {"SYSTEMROOT", "PATH", "TEMP", "TMP"}}
+        env["PYTHONHASHSEED"] = "0"
+        cmd = [sys.executable, "-I", "-X", "utf8", str(RUNNER), str(reader), str(tmpdir)]
+        cmd += [str(Path(f).resolve()) for f in files]
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, timeout=timeout, env=env, cwd=tmpdir, creationflags=flags, check=False
+            )
+        except subprocess.TimeoutExpired:
+            return RunResult(
+                ok=False,
+                error=f"the reader ran longer than {timeout:.0f} s and was stopped",
+                seconds=time.perf_counter() - started,
+            )
+        seconds = time.perf_counter() - started
+        err_path = tmpdir / "error.txt"
+        if proc.returncode != 0:
+            text = err_path.read_text(encoding="utf-8", errors="replace") if err_path.exists() else ""
+            if not text:
+                text = (proc.stderr or b"").decode("utf-8", "replace")[-3000:] or f"exit code {proc.returncode}"
+            error, _, printed = text.partition("\n--- printed ---\n")
+            return RunResult(ok=False, error=error.strip(), printed=printed.strip(), seconds=seconds)
+        outputs, coverage, printed = [], [], ""
+        for i in range(len(files)):
+            blob = (tmpdir / f"out{i}.bin").read_bytes()
+            try:
+                out, header = decode(blob)
+            except (ValueError, KeyError) as e:
+                return RunResult(ok=False, error=f"unreadable reader output: {e}", seconds=seconds)
+            outputs.append(out)
+            coverage.append([(int(a), int(b)) for a, b in header.get("coverage", [])])
+            printed = printed or str(header.get("stdout", ""))
+        return RunResult(ok=True, outputs=outputs, coverage=coverage, printed=printed, seconds=seconds)
+
+
+def covered_bytes(ranges: list[tuple[int, int]]) -> int:
+    return sum(b - a for a, b in ranges)
