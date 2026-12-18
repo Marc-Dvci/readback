@@ -141,3 +141,15 @@ def test_noise_has_no_plain_type() -> None:
     rnd = random.Random(7)
     data = bytes(rnd.randrange(256) for _ in range(8192))
     assert "no plain numeric type" in bytescan.describe_guesses(bytescan.guess_types(data, 0, len(data)))
+
+
+def test_guess_types_finds_two_12_bit_values_packed_in_three_bytes() -> None:
+    a = [int(500 + 300 * __import__("math").sin(i / 30)) for i in range(800)]
+    b = [int(-200 + 150 * __import__("math").cos(i / 45)) for i in range(800)]
+    out = bytearray()
+    for x, y in zip(a, b, strict=True):
+        x &= 0xFFF
+        y &= 0xFFF
+        out += bytes([x & 0xFF, ((x >> 8) & 0x0F) | ((y >> 4) & 0xF0), y & 0xFF])
+    best = bytescan.guess_types(bytes(out), 0, len(out))[0]
+    assert best.kind.startswith("packed12 (low byte") and best.stride == 3

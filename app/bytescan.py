@@ -259,9 +259,16 @@ def guess_types(data: bytes, start: int, end: int, max_values: int = 4096, top: 
                 if dt.itemsize >= 4 and _halves_smooth(rows, dt):
                     rough += 0.5  # two smooth halves: two narrower channels side by side, not one wide value
                 guesses.append(TypeGuess(kind, start + align, stride, rough, tuple(float(v) for v in vals[:6])))
+    guesses.extend(_packed12_guesses(buf, start, max_values))
     # A type that uses every byte beats a strided one that reads part of each record at the same smoothness: the
     # top half of a float64 read as a float32 is as smooth as the float64 itself.
-    guesses.sort(key=lambda g: (round(g.roughness, 2), -int(g.kind[1]) / g.stride, g.stride))
+    guesses.sort(
+        key=lambda g: (
+            round(g.roughness, 2),
+            -(1.0 if g.kind.startswith("packed12") else int(g.kind[1]) / g.stride),
+            g.stride,
+        )
+    )
     return guesses[:top]
 
 
@@ -286,6 +293,13 @@ def _halves_smooth(rows: np.ndarray, dt: np.dtype) -> bool:
 def describe_guesses(guesses: list[TypeGuess]) -> str:
     lines = []
     for g in guesses:
+        if g.kind.startswith("packed12"):
+            first = ", ".join(f"{v:.6g}" for v in g.first)
+            lines.append(
+                f"  {g.kind} from 0x{g.offset:x}, two values in every 3 bytes: roughness {g.roughness:.3f}; "
+                f"first values {first}"
+            )
+            continue
         rec = "" if g.stride == int(g.kind[1]) else f", one value every {g.stride} bytes"
         first = ", ".join(f"{v:.6g}" for v in g.first)
         lines.append(f"  {g.kind} from 0x{g.offset:x}{rec}: roughness {g.roughness:.3f}; first values {first}")
@@ -379,3 +393,30 @@ def explain_number(data: bytes, target: float, rel: float = 2e-6, limit: int = 4
             if len(found) >= limit * 3:
                 break
     return found[:limit]
+
+
+def _packed12_guesses(buf: np.ndarray, start: int, max_values: int) -> list[TypeGuess]:
+    """Two signed 12-bit values in every 3 bytes, in the two usual nibble orders."""
+    out: list[TypeGuess] = []
+    for align in range(3):
+        n = min(max_values // 2, (len(buf) - align) // 3)
+        if n < 16:
+            continue
+        b = buf[align : align + 3 * n].reshape(n, 3).astype(np.int64)
+        layouts = {
+            "packed12 (low byte, shared nibbles, low byte)": (
+                b[:, 0] | ((b[:, 1] & 0x0F) << 8),
+                b[:, 2] | ((b[:, 1] & 0xF0) << 4),
+            ),
+            "packed12 (big-endian nibbles)": ((b[:, 0] << 4) | (b[:, 1] >> 4), ((b[:, 1] & 0x0F) << 8) | b[:, 2]),
+        }
+        for name, (v1, v2) in layouts.items():
+            r = []
+            for v in (v1, v2):
+                v = np.where(v >= 2048, v - 4096, v).astype(np.float64)
+                r.append(_roughness(v))
+            rough = float(max(r))
+            if rough < 0.5:
+                first = tuple(float(x) for pair in zip(v1[:3], v2[:3], strict=True) for x in pair)
+                out.append(TypeGuess(name, start + align, 3, rough, first))
+    return out
