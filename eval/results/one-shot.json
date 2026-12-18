@@ -85,8 +85,8 @@
       "tokens_per_second": 960.2,
       "hidden": {
         "values": 8400,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 1,
+        "fraction": 0.000119,
         "series": [
           {
             "name": "time_min",
@@ -97,8 +97,8 @@
           {
             "name": "signal",
             "values": 4200,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.value"
           }
         ]
       },
@@ -143,39 +143,39 @@
       "tokens_per_second": 934.7,
       "hidden": {
         "values": 20394,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 5,
+        "fraction": 0.000245,
         "series": [
           {
             "name": "time_min",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 4,
+            "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 18000,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 8,
+        "fraction": 0.000444,
         "series": [
           {
             "name": "time_min",
             "values": 9000,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 9000,
-            "matched": 0,
-            "column": ""
+            "matched": 7,
+            "column": "signal.time_min"
           }
         ]
       },
@@ -324,8 +324,8 @@
       "tokens_per_second": 837.8,
       "hidden": {
         "values": 3552,
-        "matched": 1776,
-        "fraction": 0.5,
+        "matched": 1777,
+        "fraction": 0.500282,
         "series": [
           {
             "name": "x",
@@ -336,15 +336,15 @@
           {
             "name": "y",
             "values": 1776,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "spectrum.transmittance_pct"
           }
         ]
       },
       "sibling": {
         "values": 262,
-        "matched": 138,
-        "fraction": 0.526718,
+        "matched": 139,
+        "fraction": 0.530534,
         "series": [
           {
             "name": "x",
@@ -355,7 +355,7 @@
           {
             "name": "y",
             "values": 131,
-            "matched": 7,
+            "matched": 8,
             "column": "spectrum.transmittance_pct"
           }
         ]
@@ -401,8 +401,8 @@
       },
       "sibling": {
         "values": 302,
-        "matched": 1,
-        "fraction": 0.003311,
+        "matched": 2,
+        "fraction": 0.006623,
         "series": [
           {
             "name": "x",
@@ -413,7 +413,7 @@
           {
             "name": "y",
             "values": 151,
-            "matched": 1,
+            "matched": 2,
             "column": "spectrum.intensity"
           }
         ]

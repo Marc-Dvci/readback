@@ -88,19 +88,46 @@ def candidates(out: ReaderOutput) -> list[tuple[str, np.ndarray]]:
     return cands
 
 
+def _count_at(col: np.ndarray, ref: np.ndarray, shift: int, rtol: float, atol: float, step: int = 1) -> int:
+    """Values where col[i] equals ref[i + shift], over the rows the two share."""
+    lo, hi = max(0, -shift), min(len(col), len(ref) - shift)
+    if hi <= lo:
+        return 0
+    a, b = col[lo:hi:step], ref[lo + shift : hi + shift : step]
+    with np.errstate(invalid="ignore"):
+        return int(np.isclose(a, b, rtol=rtol, atol=atol, equal_nan=True).sum())
+
+
+def _aligned_count(col: np.ndarray, ref: np.ndarray, rtol: float, atol: float) -> int:
+    """Values of the reference reproduced in order, at the best shift: a reader that decodes one sweep of two, or
+    starts a few rows early, is credited with the values it does reproduce and no others."""
+    exact = _count_at(col, ref, 0, rtol, atol)
+    if len(col) == len(ref) and exact >= 0.99 * len(ref):
+        return exact
+    shifts = set(range(-64, 65))
+    for k in {0, 1, len(col) // 3, len(col) // 2}:
+        if k < len(col) and np.isfinite(col[k]):
+            with np.errstate(invalid="ignore"):
+                hits = np.flatnonzero(np.isclose(ref, col[k], rtol=rtol, atol=atol))[:200]
+            shifts.update(int(h) - k for h in hits)
+    step = max(1, min(len(col), len(ref)) // 5000)
+    rough = sorted(shifts, key=lambda sh: -_count_at(col, ref, sh, rtol, atol, step))[:3]
+    return max([exact] + [_count_at(col, ref, sh, rtol, atol) for sh in rough])
+
+
 def match_series(ref: np.ndarray, out: ReaderOutput, rtol: float = 1e-5) -> tuple[int, str]:
     ref = np.asarray(ref, dtype=float)
     scale = float(np.nanmax(np.abs(ref))) if len(ref) and np.isfinite(ref).any() else 1.0
     atol = 1e-6 * max(1.0, scale)
     best, where = 0, ""
     for name, col in candidates(out):
-        if len(col) != len(ref):
+        if not len(col):
             continue
-        with np.errstate(invalid="ignore"):
-            ok = np.isclose(col, ref, rtol=rtol, atol=atol, equal_nan=True)
-        n = int(ok.sum())
+        n = _aligned_count(np.asarray(col, dtype=float), ref, rtol, atol)
         if n > best:
             best, where = n, name
+        if best == len(ref):
+            break
     return best, where
 
 

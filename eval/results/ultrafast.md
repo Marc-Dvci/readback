@@ -4,11 +4,11 @@ Model: `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` · budget
 
 | Case | Expected | Verdict | Checks | Hidden values | Sibling file | Time | Turns | Readers | tok/s |
 |---|---|---|---|---|---|---|---|---|---|
-| `chemstation-dad-2006` | verified | cannot verify (wrong) | 4/6 | 0/2,702 | 0/2,702 | 180 s | 144 | 13 | 1324 |
-| `chemstation-adc-2018` | verified | cannot verify (wrong) | 2/5 | 0/8,400 | 0/3,574 | 179 s | 150 | 7 | 1548 |
+| `chemstation-dad-2006` | verified | cannot verify (wrong) | 4/6 | 2/2,702 | 1/2,702 | 180 s | 144 | 13 | 1324 |
+| `chemstation-adc-2018` | verified | cannot verify (wrong) | 2/5 | 4/8,400 | 0/3,574 | 179 s | 150 | 7 | 1548 |
 | `chemstation-fid-2019` | verified | cannot verify (wrong) | 2/5 | 0/20,394 | 0/18,000 | 179 s | 150 | 2 | 1386 |
 | `abf1-4ch` | verified | verified | 5/5 | 7,603/160,000 | 0/120,000 | 68 s | 44 | 7 | 1171 |
-| `abf2-ramp` | verified | cannot verify (wrong) | 2/5 | 0/40,000 | 0/40,000 | 180 s | 133 | 13 | 1848 |
+| `abf2-ramp` | verified | cannot verify (wrong) | 2/5 | 1/40,000 | 0/40,000 | 180 s | 133 | 13 | 1848 |
 | `mitbih-212` | verified | verified | 4/4 | 1,300,000/1,300,000 | 1,300,000/1,300,000 | 8 s | 4 | 1 | 1072 |
 | `spc-ftir` | verified | verified | 4/4 | 3,552/3,552 | 145/262 | 40 s | 34 | 1 | 962 |
 | `spc-raman` | verified | verified | 4/4 | 7,264/7,264 | 152/302 | 43 s | 46 | 2 | 1282 |

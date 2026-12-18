@@ -73,3 +73,24 @@ def test_long_tables_are_split_by_their_channel_column() -> None:
     value = np.ravel(np.column_stack([ch0, ch1]))
     out = ReaderOutput(tables=[Table("t", [Column("channel", True, num=channel), Column("v", True, num=value)])])
     assert match_series(ch1, out)[0] == 5
+
+
+def test_a_reader_that_decodes_one_sweep_of_two_is_credited_with_that_sweep() -> None:
+    import numpy as np
+
+    from app.output import Column, ReaderOutput, Table
+
+    ref = np.sin(np.arange(4000) / 50.0)
+    out = ReaderOutput(tables=[Table("t", [Column("v", True, num=ref[2000:])])])
+    assert match_series(ref, out)[0] == 2000
+
+
+def test_a_reader_that_starts_a_few_rows_early_loses_only_those_rows() -> None:
+    import numpy as np
+
+    from app.output import Column, ReaderOutput, Table
+
+    ref = np.cos(np.arange(3000) / 40.0) + 2
+    shifted = np.concatenate([np.zeros(8), ref[:-8]])
+    out = ReaderOutput(tables=[Table("t", [Column("v", True, num=shifted)])])
+    assert match_series(ref, out)[0] == 2992

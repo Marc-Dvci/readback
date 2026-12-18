@@ -27,8 +27,8 @@
       "tokens_per_second": 253.1,
       "hidden": {
         "values": 2702,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 9,
+        "fraction": 0.003331,
         "series": [
           {
             "name": "time_min",
@@ -39,15 +39,15 @@
           {
             "name": "signal",
             "values": 1351,
-            "matched": 0,
-            "column": ""
+            "matched": 9,
+            "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 2702,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 1,
+        "fraction": 0.00037,
         "series": [
           {
             "name": "time_min",
@@ -58,8 +58,8 @@
           {
             "name": "signal",
             "values": 1351,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           }
         ]
       },
@@ -85,8 +85,8 @@
       "tokens_per_second": 244.6,
       "hidden": {
         "values": 8400,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 17,
+        "fraction": 0.002024,
         "series": [
           {
             "name": "time_min",
@@ -97,8 +97,8 @@
           {
             "name": "signal",
             "values": 4200,
-            "matched": 0,
-            "column": ""
+            "matched": 17,
+            "column": "signal.value"
           }
         ]
       },
@@ -143,27 +143,27 @@
       "tokens_per_second": 270.6,
       "hidden": {
         "values": 20394,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 4,
+        "fraction": 0.000196,
         "series": [
           {
             "name": "time_min",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 3,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           }
         ]
       },
       "sibling": {
         "values": 18000,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 4,
+        "fraction": 0.000222,
         "series": [
           {
             "name": "time_min",
@@ -174,8 +174,8 @@
           {
             "name": "signal",
             "values": 9000,
-            "matched": 0,
-            "column": ""
+            "matched": 4,
+            "column": "signal.time_min"
           }
         ]
       },
@@ -419,8 +419,8 @@
       },
       "sibling": {
         "values": 302,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 5,
+        "fraction": 0.016556,
         "series": [
           {
             "name": "x",
@@ -431,8 +431,8 @@
           {
             "name": "y",
             "values": 151,
-            "matched": 0,
-            "column": ""
+            "matched": 5,
+            "column": "spectrum.wavenumber_cm-1"
           }
         ]
       },

@@ -6,7 +6,7 @@
 | Budget per file | 180 s | 180 s |
 | Files verified | **3 of 9** | **5 of 9** |
 | Controls ending in cannot verify | 3 of 3 | 3 of 3 |
-| Hidden values reproduced | 1,307,690 of 1,507,799 | 1,316,303 of 1,547,799 |
+| Hidden values reproduced | 1,467,720 of 1,507,799 | 1,323,913 of 1,547,799 |
 | Model turns, all files | 332 | 708 |
 | Median output speed | 245 tokens/s | 1324 tokens/s |
 
