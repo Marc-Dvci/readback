@@ -50,6 +50,12 @@ def test_parse_blocks_reads_python_and_probe_blocks() -> None:
     assert problems == []
 
 
+def test_parse_blocks_skips_drafts_inside_think_tags() -> None:
+    text = "<think>maybe\n```python\ndef read(d): return {}\n```\n</think>\n" + fenced(RAW_READER)
+    codes, _, _ = parse_blocks(text)
+    assert len(codes) == 1 and "struct" in codes[0]
+
+
 def test_parse_blocks_ignores_python_without_a_read_function() -> None:
     codes, _, _ = parse_blocks("```python\nprint('hi')\n```")
     assert codes == []

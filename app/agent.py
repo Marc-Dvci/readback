@@ -115,8 +115,12 @@ class RunState:
         return (self.finished or time.perf_counter()) - self.started
 
 
+THINK = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
+
+
 def parse_blocks(text: str) -> tuple[list[str], list[dict[str, Any]], list[str]]:
-    """Return (python blocks, probe requests, problems)."""
+    """Return (python blocks, probe requests, problems). Reasoning a model prints in <think> tags is skipped."""
+    text = THINK.sub("", text)
     codes: list[str] = []
     probes: list[dict[str, Any]] = []
     problems: list[str] = []

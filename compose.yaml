@@ -1,8 +1,7 @@
-# docker compose up demo   no keys                       http://localhost:8080
-# docker compose up app    live features, keys from .env  http://localhost:8787
+# docker compose up demo   no keys: saved runs, the case set, batch decoding     http://localhost:8080
+# docker compose up app    live decodes with READBACK_API_KEY from .env         http://localhost:8787
 #
 # Both listen on this machine only: anyone who can reach `app` can spend your API credit.
-# Add a named volume to `app` if it keeps state.
 services:
   demo:
     build:
@@ -22,3 +21,8 @@ services:
         required: false
     ports:
       - "127.0.0.1:8787:8787"
+    volumes:
+      - runs:/app/data/runs
+
+volumes:
+  runs:

@@ -49,35 +49,17 @@ jobs:
       - run: codespell
       - run: python scripts/check_links.py
       - run: python scripts/check_placeholders.py
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - id: has
-        run: echo "build=$([ -f web/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - if: steps.has.outputs.build == 'yes'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - if: steps.has.outputs.build == 'yes'
-        working-directory: web
-        run: |
-          npm ci
-          npx tsc -b
-          npx eslint src
-          npx vite build
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target demo -t project:demo .
-      - run: docker run -d --name demo -p 127.0.0.1:8787:8787 project:demo
+      - run: docker build --target demo -t readback:demo .
+      - run: docker run -d --name demo -p 127.0.0.1:8787:8787 readback:demo
       - name: The API and the web app answer
         run: |
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8787/api/health > /dev/null && break; sleep 2; done
-          curl -fs http://127.0.0.1:8787/api/health | grep -q '"demo":true'
-          curl -fs http://127.0.0.1:8787/ | grep -q '<title>'
+          curl -fs http://127.0.0.1:8787/api/health | grep -q '"live":false'
+          curl -fs http://127.0.0.1:8787/api/cases | grep -q 'chemstation-dad-2006'
+          curl -fs http://127.0.0.1:8787/ | grep -q '<title>Readback'
       - if: failure()
         run: docker logs demo

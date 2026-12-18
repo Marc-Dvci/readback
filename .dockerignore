@@ -2,7 +2,10 @@
 *
 !app/
 !web/
+!cases/manifest.json
+!cases/observed/
+!cases/files/
+!runs/
 !requirements.txt
 
 **/__pycache__
-web/node_modules

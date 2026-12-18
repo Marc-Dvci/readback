@@ -1,17 +1,22 @@
-# Two images from one file. compose.yaml builds both; a plain `docker build .` gives the demo.
-#   app   the API and the web app on one port; live features with your own keys (.env)
-#   demo  the same image in demo mode: recorded or deterministic answers, no keys
+# One image. Without a key it serves the saved runs, the case set and batch decoding with a saved reader;
+# with READBACK_API_KEY in .env it also runs live decodes.
+#   docker compose up demo   no keys                          http://localhost:8080
+#   docker compose up app    live decodes, key from .env       http://localhost:8787
 
 FROM python:3.12-slim-bookworm AS app
 ENV PYTHONUNBUFFERED=1 \
-    APP_WEB_DIR=/app/web
+    APP_WEB_DIR=/app/web \
+    READBACK_DATA_DIR=/app/data/runs
 WORKDIR /app
-# System libraries that some wheels link go here (rasterio, for one, needs libexpat1), installed with apt-get.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 COPY web/ web/
-RUN useradd --create-home appuser
+COPY cases/manifest.json cases/manifest.json
+COPY cases/observed/ cases/observed/
+COPY cases/files/ cases/files/
+COPY runs/ runs/
+RUN useradd --create-home appuser && mkdir -p /app/data/runs && chown -R appuser /app/data
 USER appuser
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
@@ -19,4 +24,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
 CMD ["python", "-m", "uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8787"]
 
 FROM app AS demo
-ENV APP_DEMO=1
+ENV READBACK_API_KEY=
