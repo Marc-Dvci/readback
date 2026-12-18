@@ -386,10 +386,10 @@ def main() -> int:
     _allowed[0] = ALLOWED | extra
     with open(reader_path, encoding="utf-8") as fh:
         code = fh.read()
-    datas = []
+    blobs = []
     for f in files:
         with open(f, "rb") as fh:
-            datas.append(fh.read())
+            blobs.append(fh.read())
     outs = [_open_write(os.path.join(out_dir, f"out{i}.bin")) for i in range(len(files))]
     errs = [_open_write(os.path.join(out_dir, f"err{i}.txt")) for i in range(len(files))]
     load_err = _open_write(os.path.join(out_dir, "error.txt"))
@@ -413,7 +413,7 @@ def main() -> int:
     except BaseException as e:  # noqa: BLE001 - every failure goes back to the agent as text
         os.write(load_err, (_format_error(e) + "\n--- printed ---\n" + captured.getvalue()[-2000:]).encode())
         return 1
-    for i, data in enumerate(datas):
+    for i, data in enumerate(blobs):
         tracked = Tracked(data)
         tracked._mask = bytearray(len(data))
         try:
