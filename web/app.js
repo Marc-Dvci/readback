@@ -332,6 +332,7 @@ const handlers = {
     run.size = ev.file.size;
     run.budget = ev.budget_s;
     run.lanes = ev.lanes || 1;
+    run.heldIdx = ev.held_out || [];
     run.checks = ev.checks;
     run.model = ev.model;
     $("hex-title").textContent = `${ev.file.name} · ${fmt.format(ev.file.size)} bytes`;
@@ -426,8 +427,11 @@ const handlers = {
       const read = ev.coverage.reduce((s, [a, b]) => s + (b - a), 0);
       const pct = run.size ? ((100 * read) / run.size).toFixed(0) : "?";
       const cls = r.verified ? "ok" : r.matched ? "warn" : "bad";
-      line.innerHTML = `<span class="${cls}">Reader ${ev.k}: ${r.matched} of ${r.total} values reproduced</span> · read ${pct} % of the bytes · ran in ${ev.seconds.toFixed(2)} s`;
-      renderLiveChecks(run.checks, r);
+      const h = ev.held || {};
+      const heldNote = h.ok === true ? " · and the value kept back" : h.ok === false ? " · <span class='bad'>but not the value kept back</span>" : "";
+      const cls2 = r.verified && h.ok === false ? "warn" : cls;
+      line.innerHTML = `<span class="${cls2}">Reader ${ev.k}: ${r.matched} of ${r.total} shown values reproduced</span>${heldNote} · read ${pct} % of the bytes · ran in ${ev.seconds.toFixed(2)} s`;
+      renderLiveChecks(run.checks, r, ev.held);
       setCoverage(ev.coverage, ev.spans);
     }
     if (div) {
@@ -516,16 +520,41 @@ const handlers = {
   },
 };
 
-function renderLiveChecks(checks, report) {
+function checkKey(c) {
+  return JSON.stringify([c.kind, c.value || "", c.x || "", c.y || "", (c.values || []).join("|")]);
+}
+
+function renderLiveChecks(checks, report, held) {
   const ul = $("checks-live");
   ul.innerHTML = "";
+  const byKey = new Map(((report && report.results) || []).map((r) => [checkKey(r.check), r]));
+  const heldIdx = new Set(state.run && state.run.heldIdx ? state.run.heldIdx : []);
   checks.forEach((c, i) => {
-    const r = report ? report.results[i] : null;
     const li = document.createElement("li");
-    li.className = r ? (r.matched ? "matched" : "missed") : "pending";
     const what = c.kind === "point" ? `(${c.x}, ${c.y})` : c.kind === "row" ? c.values.join(" | ") : c.value;
-    const detail = r ? (r.matched ? r.where : r.hint) : "";
-    li.innerHTML = `<span class="mark">${r ? (r.matched ? "✓" : "✗") : "·"}</span><span><span class="what">${esc(what)}</span><span class="note">${esc(c.kind)}${c.note ? ` · ${esc(c.note)}` : ""}</span>${detail ? `<span class="hint">${esc(detail).slice(0, 220)}</span>` : ""}</span>`;
+    let cls = "pending";
+    let mark = "·";
+    let detail = "";
+    if (heldIdx.has(i)) {
+      const ok = held ? held.ok : null;
+      cls = ok === true ? "matched" : ok === false ? "missed" : "pending";
+      mark = ok === true ? "✓" : ok === false ? "✗" : "·";
+      detail =
+        ok === true
+          ? "kept back from the model: the reader reproduces it too"
+          : ok === false
+            ? "kept back from the model: the reader does not reproduce it"
+            : "kept back from the model, checked once every other value matches";
+    } else {
+      const r = byKey.get(checkKey(c));
+      if (r) {
+        cls = r.matched ? "matched" : "missed";
+        mark = r.matched ? "✓" : "✗";
+        detail = r.matched ? r.where : r.hint;
+      }
+    }
+    li.className = cls;
+    li.innerHTML = `<span class="mark">${mark}</span><span><span class="what">${esc(what)}</span><span class="note">${esc(c.kind)}${c.note ? ` · ${esc(c.note)}` : ""}</span>${detail ? `<span class="hint">${esc(detail).slice(0, 220)}</span>` : ""}</span>`;
     ul.append(li);
   });
 }

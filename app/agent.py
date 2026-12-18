@@ -117,6 +117,7 @@ class Attempt:
     run: RunResult
     report: Report | None
     copied: list[str]
+    held_ok: bool | None = None  # the value kept back from the model, once every shown value matches
 
     @property
     def score(self) -> tuple[int, int]:
@@ -412,6 +413,30 @@ def _clean_traceback(text: str) -> str:
     return "\n".join(keep[-14:])
 
 
+HELD_MESSAGE = (
+    "This reader reproduces every value you were shown, but not a value the user kept back from you. A reader that "
+    "reads the file reproduces that one too; this one fits the values it was shown. Read the type, offsets, scale, "
+    "start and step from the file itself instead of choosing numbers that make the shown values match."
+)
+
+
+def split_holdout(checks: list[Check]) -> tuple[list[Check], list[Check]]:
+    """Keep one value back from the model: a readout of the curve when there are three or more, else a table row when
+    there are two or more, else the last value when there are three values or more. The reader must reproduce it
+    without the model ever seeing it, so a reader tuned to the values it was shown fails."""
+    points = [i for i, c in enumerate(checks) if c.kind == "point"]
+    rows = [i for i, c in enumerate(checks) if c.kind == "row"]
+    if len(points) >= 3:
+        i = points[-1]
+    elif len(rows) >= 2:
+        i = rows[-1]
+    elif len(checks) >= 3:
+        i = len(checks) - 1
+    else:
+        return list(checks), []
+    return [c for j, c in enumerate(checks) if j != i], [checks[i]]
+
+
 class Counter:
     """Attempt numbers shared by racing lanes, so every reader in a run has its own number."""
 
@@ -444,6 +469,7 @@ class DecodeRun:
         lanes: int = 1,
         lane_llms: list[LLM] | None = None,
         blind: bool = False,
+        holdout: bool = True,
     ) -> None:
         self.ksy_turns = ksy_turns
         self.lanes = max(1, lanes)
@@ -462,6 +488,8 @@ class DecodeRun:
         self.path = path
         self.data = path.read_bytes()
         self.checks = checks
+        self.holdout = holdout
+        self.visible, self.held = split_holdout(checks) if holdout else (list(checks), [])
         self.hints = hints
         self.llm = llm
         self.budget = budget or Budget()
@@ -496,9 +524,10 @@ class DecodeRun:
                 "extra_files": [p.name for p in self.extra_files],
                 "lanes": self.lanes,
                 "blind": self.blind,
+                "held_out": [i for i, c in enumerate(self.checks) if c in self.held],
             }
         )
-        located = locate_checks(self.data, self.checks)
+        located = locate_checks(self.data, self.visible)
         self.emit(
             {
                 "type": "scan",
@@ -527,7 +556,7 @@ class DecodeRun:
                 "verified": st.verified,
                 "reason": st.reason,
                 "best_attempt": best.n if best else None,
-                "matched": best.report.matched if best and best.report else 0,
+                "matched": (best.report.matched + (1 if best.held_ok else 0)) if best and best.report else 0,
                 "total": len(self.checks),
                 "turns": st.turns,
                 "attempts": len(st.attempts),
@@ -558,7 +587,7 @@ class DecodeRun:
         hints = [] if self.blind else self.hints
         return [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": first_message(name, self.data, self.checks, hints, located)},
+            {"role": "user", "content": first_message(name, self.data, self.visible, hints, located)},
         ]
 
     def _race(self, located: dict[str, list[str]]) -> DecodeRun:
@@ -592,6 +621,7 @@ class DecodeRun:
                 ksy_turns=self.ksy_turns,
                 think_tokens=self.think_tokens,
                 blind=self.blind,
+                holdout=self.holdout,
             )
             lane.lane_id = k
             lane.stop = stop
@@ -688,6 +718,9 @@ class DecodeRun:
                 previous_best_attempt = st.best
                 attempt = self._attempt(codes[-1], n)
                 replies.append(feedback(attempt, len(self.data), [p.name for p in self.extra_files]))
+                if attempt.held_ok is False:
+                    replies.append(HELD_MESSAGE)
+                    self.need_think = True
                 stored = stored_numbers_note(attempt, self.data)
                 if stored:
                     replies.append(stored)
@@ -846,7 +879,7 @@ class DecodeRun:
             att = Attempt(k, turn, code, run, None, copied)
         else:
             run = run_reader(code, [self.path, *self.extra_files])
-            report = compare(self.checks, run.main) if run.ok else None
+            report = compare(self.visible, run.main) if run.ok else None
             if run.ok and report is not None:
                 for extra, out, err in zip(self.extra_files, run.outputs[1:], run.errors[1:], strict=False):
                     if out is None:
@@ -854,10 +887,12 @@ class DecodeRun:
                     elif out.is_empty():
                         report.issues.append(f"the reader returns nothing for the user's other file {extra.name}")
             att = Attempt(k, turn, code, run, report, [])
+            if report is not None and report.verified and self.held:
+                att.held_ok = compare(self.held, run.main).verified
         st.attempts.append(att)
         if att.run.ok and att.report is not None and (st.best is None or att.score >= st.best.score):
             st.best = att
-        if att.report is not None and att.report.verified:
+        if att.report is not None and att.report.verified and (not self.held or att.held_ok):
             st.verified = True
             st.verified_at = self.clock()
             st.best = att
@@ -876,6 +911,7 @@ class DecodeRun:
             "ok": r.ok,
             "seconds": round(r.seconds, 3),
             "copied": att.copied,
+            "held": {"count": len(self.held), "ok": att.held_ok},
         }
         if r.ok and att.report is not None:
             out: ReaderOutput = r.main

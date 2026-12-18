@@ -99,7 +99,7 @@ def test_a_saved_run_plays_to_its_verdict_with_its_outputs(site: tuple[str, str]
     files = pg.inner_text("#files")  # type: ignore[attr-defined]
     assert "reader.py" in files and ".ksy" in files and "readback.zip" in files
     assert pg.is_visible("#chart")  # type: ignore[attr-defined]
-    assert "Reader 1: 0 of 5" in pg.inner_text("#log")  # type: ignore[attr-defined]
+    assert "Reader 1: 0 of 4 shown values" in pg.inner_text("#log")  # type: ignore[attr-defined]
     assert ".ksy 1: compiled" in pg.inner_text("#log")  # type: ignore[attr-defined]
     assert pg.errors == []  # type: ignore[attr-defined]
 

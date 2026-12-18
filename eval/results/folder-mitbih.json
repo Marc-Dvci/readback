@@ -1,0 +1,349 @@
+{
+  "reader": "eval\\runs\\nexus-auto\\mitbih-212\\reader.py",
+  "format": "mitbih",
+  "files": 48,
+  "decoded": 48,
+  "files_exact": 0,
+  "values": 62400000,
+  "matched": 32776088,
+  "bytes": 93600000,
+  "decode_seconds": 72.23,
+  "rows": [
+    {
+      "file": "100.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1255022,
+      "error": ""
+    },
+    {
+      "file": "101.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1171770,
+      "error": ""
+    },
+    {
+      "file": "102.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 453756,
+      "error": ""
+    },
+    {
+      "file": "103.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 639758,
+      "error": ""
+    },
+    {
+      "file": "104.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 433010,
+      "error": ""
+    },
+    {
+      "file": "105.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 302400,
+      "error": ""
+    },
+    {
+      "file": "106.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 583558,
+      "error": ""
+    },
+    {
+      "file": "107.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 526274,
+      "error": ""
+    },
+    {
+      "file": "108.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 361832,
+      "error": ""
+    },
+    {
+      "file": "109.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 134262,
+      "error": ""
+    },
+    {
+      "file": "111.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 358228,
+      "error": ""
+    },
+    {
+      "file": "112.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1272602,
+      "error": ""
+    },
+    {
+      "file": "113.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 442028,
+      "error": ""
+    },
+    {
+      "file": "114.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 649496,
+      "error": ""
+    },
+    {
+      "file": "115.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1167162,
+      "error": ""
+    },
+    {
+      "file": "116.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1055314,
+      "error": ""
+    },
+    {
+      "file": "117.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1206458,
+      "error": ""
+    },
+    {
+      "file": "118.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1095780,
+      "error": ""
+    },
+    {
+      "file": "119.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1118114,
+      "error": ""
+    },
+    {
+      "file": "121.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1182898,
+      "error": ""
+    },
+    {
+      "file": "122.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1230684,
+      "error": ""
+    },
+    {
+      "file": "123.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1281016,
+      "error": ""
+    },
+    {
+      "file": "124.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1164884,
+      "error": ""
+    },
+    {
+      "file": "200.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 335804,
+      "error": ""
+    },
+    {
+      "file": "201.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1151540,
+      "error": ""
+    },
+    {
+      "file": "202.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 188170,
+      "error": ""
+    },
+    {
+      "file": "203.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 463190,
+      "error": ""
+    },
+    {
+      "file": "205.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1238686,
+      "error": ""
+    },
+    {
+      "file": "207.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 649954,
+      "error": ""
+    },
+    {
+      "file": "208.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 243600,
+      "error": ""
+    },
+    {
+      "file": "209.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 422966,
+      "error": ""
+    },
+    {
+      "file": "210.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 153360,
+      "error": ""
+    },
+    {
+      "file": "212.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 361772,
+      "error": ""
+    },
+    {
+      "file": "213.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 583362,
+      "error": ""
+    },
+    {
+      "file": "214.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 282782,
+      "error": ""
+    },
+    {
+      "file": "215.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 319516,
+      "error": ""
+    },
+    {
+      "file": "217.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 507158,
+      "error": ""
+    },
+    {
+      "file": "219.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1074128,
+      "error": ""
+    },
+    {
+      "file": "220.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1248392,
+      "error": ""
+    },
+    {
+      "file": "221.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 229612,
+      "error": ""
+    },
+    {
+      "file": "222.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 244820,
+      "error": ""
+    },
+    {
+      "file": "223.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 1081762,
+      "error": ""
+    },
+    {
+      "file": "228.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 516302,
+      "error": ""
+    },
+    {
+      "file": "230.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 895878,
+      "error": ""
+    },
+    {
+      "file": "231.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 230184,
+      "error": ""
+    },
+    {
+      "file": "232.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 443966,
+      "error": ""
+    },
+    {
+      "file": "233.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 300052,
+      "error": ""
+    },
+    {
+      "file": "234.dat",
+      "decoded": true,
+      "values": 1300000,
+      "matched": 522826,
+      "error": ""
+    }
+  ]
+}

@@ -106,7 +106,7 @@ def test_feedback_tells_the_model_which_checks_failed_and_why() -> None:
     llm = d.llm
     assert isinstance(llm, ScriptedLLM)
     feedback = llm.calls[1][-1]["content"]
-    assert "Checks matched: 0 of 5" in feedback
+    assert "Checks matched: 0 of 4" in feedback
     assert "NOT MATCHED: point (2.002, 81617.75)" in feedback
     assert "Largest unread: 0x0-0x1800" in feedback
 
@@ -330,7 +330,7 @@ def test_a_race_with_no_winner_keeps_the_best_attempt_of_any_lane() -> None:
     d = DecodeRun("race", FID, checks, hints, a, Budget(60, 5), lanes=2, lane_llms=[a, b], ksy_turns=0, think_tokens=0)
     st = d.run()
     assert not st.verified and st.best is not None and st.best.report is not None
-    assert st.best.report.matched == 4
+    assert st.best.report.matched == 3
 
 
 def test_blind_mode_hides_the_file_name_and_the_hints() -> None:
@@ -339,3 +339,36 @@ def test_blind_mode_hides_the_file_name_and_the_hints() -> None:
     DecodeRun("blind", FID, checks, hints, llm, Budget(60, 5), ksy_turns=0, think_tokens=0, blind=True).run()
     opening = llm.calls[0][1]["content"]
     assert "File: file" in opening and FID.name not in opening and hints[0] not in opening
+
+
+def test_one_value_is_kept_back_and_the_model_never_sees_it() -> None:
+    from app.agent import split_holdout
+
+    checks, hints = case_checks("chemstation-fid-2019")
+    visible, held = split_holdout(checks)
+    assert len(held) == 1 and held[0].kind == "point" and held[0] not in visible
+    llm = ScriptedLLM([fenced(FID_READER)])
+    d = DecodeRun("t", FID, checks, hints, llm, Budget(60, 5), ksy_turns=0, think_tokens=0)
+    assert d.run().verified
+    opening = llm.calls[0][1]["content"]
+    assert held[0].y not in opening and visible[-1].y in opening
+    verdict = d.events[-1]
+    assert verdict["matched"] == 5 and verdict["total"] == 5
+
+
+def test_a_reader_that_fits_the_shown_values_fails_the_kept_back_one() -> None:
+    checks, hints = case_checks("chemstation-fid-2019")
+    _, held = __import__("app.agent", fromlist=["split_holdout"]).split_holdout(checks)
+    # A reader that shifts every value after the last shown readout matches what the model saw, not the file.
+    shifted = FID_READER.replace(
+        "rows = [[(t0 + i * step) / 60000.0, v * scale] for i, v in enumerate(vals)]",
+        "rows = [[(t0 + i * step) / 60000.0, v * scale + (1.0 if (t0 + i * step) / 60000.0 > 5 else 0)] "
+        "for i, v in enumerate(vals)]",
+    )
+    llm = ScriptedLLM([fenced(shifted), fenced(FID_READER)])
+    d = DecodeRun("t", FID, checks, hints, llm, Budget(60, 5), ksy_turns=0, think_tokens=0)
+    st = d.run()
+    first = next(e for e in d.events if e["type"] == "attempt")
+    assert first["report"]["verified"] is True and first["held"] == {"count": 1, "ok": False}
+    assert "kept back from you" in llm.calls[1][-1]["content"]
+    assert st.verified and float(held[0].x) > 5

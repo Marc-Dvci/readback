@@ -9,6 +9,7 @@ its last digit. Matching ignores names: the model can call a column anything, on
 from __future__ import annotations
 
 import ast
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -206,7 +207,8 @@ class Report:
                 lo = np.minimum((y - tol) / v, (y + tol) / v)[agree].max()
                 hi = np.maximum((y - tol) / v, (y + tol) / v)[agree].min()
                 k = float((lo + hi) / 2) if lo <= hi else med
-                rel = float(abs(hi - lo) / 2 / abs(k)) if lo <= hi else 1e-4
+                spread = float((ratios[agree].max() - ratios[agree].min()) / abs(med))
+                rel = float(abs(hi - lo) / 2 / abs(k)) if lo <= hi else max(1e-4, spread)
                 found.append(
                     Finding(
                         "scale",
@@ -721,6 +723,37 @@ def copied_values(code: str, checks: list[Check]) -> list[str]:
             if len(nw) >= 4 and any(nw in s for s in texts):
                 found.append(w)
     found.extend(opaque_constants(tree))
+    found.extend(fitted_constants(tree))
+    return found
+
+
+KNOWN_CONSTANTS = (
+    273.15,
+    9.80665,
+    0.45359237,
+    3.141592653589793,
+    2.718281828459045,
+    0.017453292519943295,
+    57.29577951308232,
+    25.4,
+    2.54,
+)
+FITTED_DIGITS = 5
+
+
+def fitted_constants(tree: ast.AST) -> list[str]:
+    """Decimal numbers with five or more significant digits. A reader reads its scales, starts and steps from the
+    file; a number like 1640.08 or 0.023631 in its code was chosen to make the shown values match."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, float)):
+            continue
+        v = node.value
+        if not math.isfinite(v) or any(abs(v - k) <= 1e-12 * abs(k) for k in KNOWN_CONSTANTS):
+            continue
+        digits = len(Decimal(repr(v)).normalize().as_tuple().digits)
+        if digits >= FITTED_DIGITS:
+            found.append(f"a fitted number {v!r}")
     return found
 
 

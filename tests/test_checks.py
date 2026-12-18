@@ -192,7 +192,7 @@ def test_report_text_lists_every_check() -> None:
 def test_check_values_written_into_the_code_are_found() -> None:
     checks = [Check("point", x="6.049", y="820.383"), Check("text", value="DD-ALK6B.M")]
     code = "def read(d):\n    return {'fields': {'m': 'DD-ALK6B.M'}, 'tables': {'t': [[6.049, 820.383]]}}"
-    assert set(copied_values(code, checks)) == {"6.049", "820.383", "DD-ALK6B.M"}
+    assert {"6.049", "820.383", "DD-ALK6B.M"} <= set(copied_values(code, checks))
 
 
 def test_common_constants_in_the_code_are_not_counted_as_copies() -> None:
@@ -281,3 +281,12 @@ def test_photo_extraction_keeps_only_well_formed_checks() -> None:
     ex = parse_extraction('Here: {"checks": [{"kind": "number", "value": "254"}, {"kind": "colour"}], "hints": []}')
     assert ex.checks == [{"kind": "number", "note": "", "value": "254"}] and ex.dropped == 1
     assert parse_extraction("no json here").checks == []
+
+
+@pytest.mark.parametrize(
+    ("literal", "refused"),
+    [("1640.08", True), ("0.023631", True), ("4.98", False), ("60000.0", False), ("273.15", False), ("1e-05", False)],
+)
+def test_fitted_numbers_with_five_or_more_digits_are_refused(literal: str, refused: bool) -> None:
+    code = f"def read(d):\n    return {{'x': {literal}}}"
+    assert bool(copied_values(code, [Check("number", value="7")])) is refused
