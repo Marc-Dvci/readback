@@ -1,0 +1,30 @@
+{
+  "fields": {
+    "date": "17-Jun-06, 15:40:38",
+    "method": "DD-ALK6B.M",
+    "instrument": "LC",
+    "unit": "mAU",
+    "signal": "DAD A, Sig=254,10 Ref=off",
+    "wavelength": "254.0",
+    "bandwidth": "10.0",
+    "reference_wavelength": null
+  },
+  "series": [
+    "signal",
+    "time_min"
+  ],
+  "sibling_fields": {
+    "date": "17-Jun-06, 15:40:38",
+    "method": "DD-ALK6B.M",
+    "instrument": "LC",
+    "unit": "mAU",
+    "signal": "DAD B, Sig=210,10 Ref=off",
+    "wavelength": "210.0",
+    "bandwidth": "10.0",
+    "reference_wavelength": null
+  },
+  "sibling_series": [
+    "signal",
+    "time_min"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "hints": [
+    "Galactic GRAMS .spc spectrum. X in wavenumbers (cm-1)."
+  ],
+  "checks": [
+    {
+      "kind": "count",
+      "value": "3632",
+      "note": "points in the spectrum"
+    },
+    {
+      "kind": "point",
+      "x": "2853.16",
+      "y": "137.453",
+      "note": "cursor: cm-1, counts"
+    },
+    {
+      "kind": "point",
+      "x": "2596.65",
+      "y": "1.599",
+      "note": "cursor: cm-1, counts"
+    },
+    {
+      "kind": "point",
+      "x": "-1605.79",
+      "y": "0.0432",
+      "note": "cursor: cm-1, counts"
+    }
+  ]
+}

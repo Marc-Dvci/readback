@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "subfiles": 1,
+    "points": 3632
+  },
+  "series": [
+    "x",
+    "y"
+  ],
+  "sibling_fields": {
+    "subfiles": 1,
+    "points": 151
+  },
+  "sibling_series": [
+    "x",
+    "y"
+  ]
+}

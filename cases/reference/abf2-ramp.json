@@ -1,0 +1,28 @@
+{
+  "fields": {
+    "version": "2.6.0.0",
+    "date": "2017-10-05T14:42:42.005000",
+    "protocol": "0111 continuous ramp",
+    "sample_rate_hz": 20000,
+    "sweeps": 2,
+    "channels": 1,
+    "units": "mV"
+  },
+  "series": [
+    "ch0",
+    "sweep0_time_s"
+  ],
+  "sibling_fields": {
+    "version": "2.6.0.0",
+    "date": "2018-08-07T12:09:28.427000",
+    "protocol": "0111 continuous ramp",
+    "sample_rate_hz": 20000,
+    "sweeps": 2,
+    "channels": 1,
+    "units": "pA"
+  },
+  "sibling_series": [
+    "ch0",
+    "sweep0_time_s"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "hints": [
+    "Agilent ChemStation chromatogram (one detector signal). Time axis in minutes."
+  ],
+  "checks": [
+    {
+      "kind": "text",
+      "value": "HP-5MS_HTAchiral_da_100-300_simscan.M",
+      "note": "method"
+    },
+    {
+      "kind": "text",
+      "value": "Mustang ChemStation",
+      "note": "instrument"
+    },
+    {
+      "kind": "point",
+      "x": "5.099",
+      "y": "15.726",
+      "note": "cursor readout: minutes, signal"
+    },
+    {
+      "kind": "point",
+      "x": "6.373",
+      "y": "15.252",
+      "note": "cursor readout: minutes, signal"
+    },
+    {
+      "kind": "point",
+      "x": "7.648",
+      "y": "15.511",
+      "note": "cursor readout: minutes, signal"
+    }
+  ]
+}

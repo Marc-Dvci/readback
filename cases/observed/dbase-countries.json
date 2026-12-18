@@ -1,0 +1,30 @@
+{
+  "hints": [
+    "A dBase table. The old browse screen showed one record per line."
+  ],
+  "checks": [
+    {
+      "kind": "count",
+      "value": "177",
+      "note": "records"
+    },
+    {
+      "kind": "row",
+      "values": [
+        "Fiji",
+        "Oceania",
+        "889953"
+      ],
+      "note": "record 1: sovereignty, continent, population"
+    },
+    {
+      "kind": "row",
+      "values": [
+        "Bhutan",
+        "Asia",
+        "763092"
+      ],
+      "note": "record 101: sovereignty, continent, population"
+    }
+  ]
+}

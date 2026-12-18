@@ -1,0 +1,22 @@
+{
+  "fields": {
+    "fs": 360,
+    "leads": "MLII,V5",
+    "units": "mV,mV"
+  },
+  "series": [
+    "lead0",
+    "lead1",
+    "time_s"
+  ],
+  "sibling_fields": {
+    "fs": 360,
+    "leads": "MLII,V1",
+    "units": "mV,mV"
+  },
+  "sibling_series": [
+    "lead0",
+    "lead1",
+    "time_s"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "hints": [
+    "Axon pCLAMP recording (.abf). Sweep time in seconds, membrane potential in mV."
+  ],
+  "checks": [
+    {
+      "kind": "text",
+      "value": "0111 continuous ramp",
+      "note": "protocol name"
+    },
+    {
+      "kind": "number",
+      "value": "20000",
+      "note": "sample rate, Hz"
+    },
+    {
+      "kind": "point",
+      "x": "0.8830",
+      "y": "30.975",
+      "note": "sweep 1: seconds, mV"
+    },
+    {
+      "kind": "point",
+      "x": "0.2000",
+      "y": "-45.685",
+      "note": "sweep 1: seconds, mV"
+    },
+    {
+      "kind": "point",
+      "x": "0.8000",
+      "y": "-45.746",
+      "note": "sweep 1: seconds, mV"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "records": 177,
+    "fields": 168,
+    "version": "FoxBASE+/Dbase III plus, no memory",
+    "date": "2022-05-20"
+  },
+  "series": [
+    "ABBREV_LEN",
+    "ADM0_A3_UN",
+    "ADM0_A3_WB",
+    "ADM0_DIF",
+    "BRK_DIFF",
+    "GDP_MD",
+    "GDP_YEAR",
+    "GEOU_DIF",
+    "HOMEPART",
+    "LABELRANK",
+    "LABEL_X",
+    "LABEL_Y",
+    "LEVEL",
+    "LONG_LEN",
+    "MAPCOLOR13",
+    "MAPCOLOR7",
+    "MAPCOLOR8",
+    "MAPCOLOR9",
+    "MAX_LABEL",
+    "MIN_LABEL",
+    "MIN_ZOOM",
+    "NAME_LEN",
+    "NE_ID",
+    "POP_EST",
+    "POP_RANK",
+    "POP_YEAR",
+    "SU_DIF",
+    "TINY",
+    "WOE_ID",
+    "WOE_ID_EH",
+    "scalerank"
+  ],
+  "sibling_fields": {
+    "records": 13,
+    "fields": 35,
+    "version": "FoxBASE+/Dbase III plus, no memory",
+    "date": "2021-11-23"
+  },
+  "sibling_series": [
+    "min_label",
+    "min_zoom",
+    "ne_id",
+    "scalerank"
+  ]
+}

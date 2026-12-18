@@ -1,0 +1,27 @@
+{
+  "fields": {
+    "date": "17 Dec 19  10:04 am",
+    "method": "HP-5MS_HTAchiral_da_100-300_simscan.M",
+    "instrument": "Mustang ChemStation",
+    "unit": "pA",
+    "signal": "Front Signal"
+  },
+  "series": [
+    "signal",
+    "time_min"
+  ],
+  "sibling_fields": {
+    "notebook": "葛花-S2128854-001",
+    "date": "11-Jun-22, 21:43:07",
+    "method": "/CMZ-Database/Results/A-1260-182022-06-11 20-33-54+08-00多批测定.rslt/20220222-001.amx",
+    "unit": "mAU",
+    "signal": "DAD1A,Sig=210,4  Ref=off",
+    "wavelength": "210.0",
+    "bandwidth": "4.0",
+    "reference_wavelength": null
+  },
+  "sibling_series": [
+    "signal",
+    "time_min"
+  ]
+}

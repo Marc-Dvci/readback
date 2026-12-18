@@ -1,0 +1,40 @@
+{
+  "hints": [
+    "Agilent ChemStation chromatogram (one detector signal). Time axis in minutes."
+  ],
+  "checks": [
+    {
+      "kind": "text",
+      "value": "DD-ALK6B.M",
+      "note": "method"
+    },
+    {
+      "kind": "text",
+      "value": "17-Jun-06, 15:40:38",
+      "note": "date"
+    },
+    {
+      "kind": "number",
+      "value": "254",
+      "note": "wavelength"
+    },
+    {
+      "kind": "point",
+      "x": "6.049",
+      "y": "820.383",
+      "note": "cursor readout: minutes, signal"
+    },
+    {
+      "kind": "point",
+      "x": "1.762",
+      "y": "-1.910",
+      "note": "cursor readout: minutes, signal"
+    },
+    {
+      "kind": "point",
+      "x": "7.162",
+      "y": "-5.642",
+      "note": "cursor readout: minutes, signal"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "fields": {
+    "notebook": "usp",
+    "date": "27-Feb-18, 10:11:50",
+    "method": "column2_gradient14min.M",
+    "unit": "mAu",
+    "signal": "ADC1"
+  },
+  "series": [
+    "signal",
+    "time_min"
+  ],
+  "sibling_fields": {
+    "notebook": "blank",
+    "date": "14-Nov-19, 15:08:08",
+    "method": "PURITY_HPLC.M",
+    "unit": "mAU",
+    "signal": "ADC1 CHANNEL A"
+  },
+  "sibling_series": [
+    "signal",
+    "time_min"
+  ]
+}

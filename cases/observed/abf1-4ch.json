@@ -1,0 +1,35 @@
+{
+  "hints": [
+    "Axon pCLAMP recording (.abf), episodic sweeps. Sweep time in seconds, current in pA."
+  ],
+  "checks": [
+    {
+      "kind": "number",
+      "value": "20000",
+      "note": "sample rate per channel, Hz"
+    },
+    {
+      "kind": "number",
+      "value": "10",
+      "note": "sweeps"
+    },
+    {
+      "kind": "point",
+      "x": "0.0400",
+      "y": "0.7501",
+      "note": "sweep 1, channel 0: seconds, pA"
+    },
+    {
+      "kind": "point",
+      "x": "0.1600",
+      "y": "-0.8704",
+      "note": "sweep 1, channel 0: seconds, pA"
+    },
+    {
+      "kind": "point",
+      "x": "0.1000",
+      "y": "0.1349",
+      "note": "sweep 1, channel 3: seconds, pA"
+    }
+  ]
+}

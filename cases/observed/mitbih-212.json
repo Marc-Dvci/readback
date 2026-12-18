@@ -1,0 +1,32 @@
+{
+  "hints": [
+    "Two-lead ECG from a Holter tape, digitised at 360 samples per second per lead.",
+    "The file holds the samples only. The printout gives lead MLII in mV."
+  ],
+  "checks": [
+    {
+      "kind": "point",
+      "x": "1.842",
+      "y": "0.9600",
+      "note": "lead MLII: seconds, mV"
+    },
+    {
+      "kind": "point",
+      "x": "2.778",
+      "y": "-0.3950",
+      "note": "lead MLII: seconds, mV"
+    },
+    {
+      "kind": "point",
+      "x": "600.019",
+      "y": "-0.3400",
+      "note": "lead MLII: seconds, mV"
+    },
+    {
+      "kind": "point",
+      "x": "1700.031",
+      "y": "-0.4600",
+      "note": "lead MLII: seconds, mV"
+    }
+  ]
+}

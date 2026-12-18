@@ -1,0 +1,31 @@
+{
+  "fields": {
+    "version": "1.8.4.0",
+    "date": "2018-12-14T20:36:12.308000",
+    "protocol": "None",
+    "sample_rate_hz": 20000,
+    "sweeps": 10,
+    "channels": 4,
+    "units": "pA,pA,pA,pA"
+  },
+  "series": [
+    "ch0",
+    "ch1",
+    "ch2",
+    "ch3",
+    "sweep0_time_s"
+  ],
+  "sibling_fields": {
+    "version": "1.2.9.9",
+    "date": null,
+    "protocol": "None",
+    "sample_rate_hz": 20000,
+    "sweeps": 50,
+    "channels": 1,
+    "units": "pA"
+  },
+  "sibling_series": [
+    "ch0",
+    "sweep0_time_s"
+  ]
+}
