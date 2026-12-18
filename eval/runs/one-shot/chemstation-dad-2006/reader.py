@@ -1,97 +1,81 @@
-import struct
+import struct, re
 
-def _lzw_decompress(buf, nbytes):
-    out = bytearray()
-    i = 0
-    n = len(buf)
-    while i < n and len(out) < nbytes:
-        ctrl = buf[i]; i += 1
-        if ctrl == 0x01:  # literal run
-            if i >= n: break
-            cnt = buf[i]; i += 1
-            out += buf[i:i+cnt]; i += cnt
-        elif ctrl == 0x02:  # LZW
-            if i >= n: break
-            cnt = buf[i]; i += 1
-            chunk = buf[i:i+cnt]; i += cnt
-            out += _lzw_chunk(chunk)
-        else:
-            break
-    return bytes(out)
-
-def _lzw_chunk(chunk):
-    # ChemStation LZW: 12-bit codes, little-endian bit packing
-    out = bytearray()
-    table = [bytes([k]) for k in range(256)]
-    bits = 0; nbits = 0; pos = 0
-    prev = None
-    while True:
-        while nbits < 12 and pos < len(chunk):
-            bits |= chunk[pos] << nbits; nbits += 8; pos += 1
-        if nbits < 12: break
-        code = bits & 0xFFF; bits >>= 12; nbits -= 12
-        if code == 0x100:  # clear
-            table = [bytes([k]) for k in range(256)]
-            prev = None; continue
-        if code == 0x101:  # end
-            break
-        if code < len(table):
-            entry = table[code]
-        elif prev is not None:
-            entry = prev + prev[:1]
-        else:
-            break
-        out += entry
-        if prev is not None and len(table) < 4096:
-            table.append(prev + entry[:1])
-        prev = entry
-    return bytes(out)
-
-def _cstr(data, off, maxlen=64):
-    end = data.find(b"\x00", off, off + maxlen)
-    if end < 0: end = off + maxlen
-    return data[off:end].decode("latin-1", "replace")
+def _cstr(b, off, n):
+    s = b[off:off+n].split(b"\x00")[0]
+    try:
+        return s.decode("ascii", "replace")
+    except Exception:
+        return ""
 
 def read(data: bytes) -> dict:
     fields = {}
-    fields["file_type"] = _cstr(data, 0x05, 32)
-    fields["sample"] = _cstr(data, 0x95, 32)
-    fields["date"] = _cstr(data, 0xb3, 32)
-    fields["instrument"] = _cstr(data, 0xd1, 16)
-    fields["method"] = _cstr(data, 0xe5, 32)
-    fields["software"] = _cstr(data, 0x143, 32)
-    fields["version"] = _cstr(data, 0x164, 16)
-    fields["signal_desc"] = _cstr(data, 0x255, 64)
-    # wavelength from signal description "Sig=254,10"
-    import re
-    m = re.search(r"Sig=(\d+)", fields["signal_desc"])
-    if m: fields["wavelength"] = int(m.group(1))
-    # header numeric fields
-    fields["n_points"] = struct.unpack_from("<I", data, 0x101)[0]
-    fields["y_scale_raw"] = struct.unpack_from("<i", data, 0x118)[0]
-    fields["y_scale_raw2"] = struct.unpack_from("<i", data, 0x11c)[0]
-    fields["y_scale_raw3"] = struct.unpack_from("<i", data, 0x120)[0]
-    fields["y_scale_raw4"] = struct.unpack_from("<i", data, 0x124)[0]
-    fields["y_scale_raw5"] = struct.unpack_from("<i", data, 0x128)[0]
-    fields["y_scale_raw6"] = struct.unpack_from("<i", data, 0x12c)[0]
+    # --- text header ---
+    fields["magic"] = _cstr(data, 0x04, 16)
+    fields["sample"] = _cstr(data, 0x94, 16)
+    fields["date"] = _cstr(data, 0xb2, 24)
+    fields["instrument"] = _cstr(data, 0xd0, 8)
+    fields["method"] = _cstr(data, 0xe4, 16)
+    fields["software"] = _cstr(data, 0x142, 24)
+    fields["version"] = _cstr(data, 0x163, 8)
+    fields["revision"] = _cstr(data, 0x195, 24)
+    fields["signal_name"] = _cstr(data, 0x254, 40)
 
-    # decompress data block starting at 0x400
-    raw = _lzw_decompress(data[0x400:], 0xfc0 - 0x400)
-    fields["decompressed_len"] = len(raw)
+    # wavelength from signal name "DAD A, Sig=254,10 Ref=off"
+    m = re.search(r"Sig=(\d+)", fields["signal_name"])
+    if m:
+        fields["wavelength"] = int(m.group(1))
 
-    # interpret as int32 LE values
-    n = len(raw) // 4
-    vals = struct.unpack_from("<%di" % n, raw, 0) if n else ()
-    # scale: try to derive from header; fallback 1.0
-    scale = 1.0
-    if fields["y_scale_raw3"]:
-        scale = 1.0 / abs(fields["y_scale_raw3"]) if abs(fields["y_scale_raw3"]) > 1 else 1.0
-    # time axis: assume evenly spaced, total minutes unknown -> use index
+    # --- data section ---
+    # data region begins at 0x400; samples are int16le starting at 0x404
+    data_start = 0x404
+    data_end = len(data)
+    n = (data_end - data_start) // 2
+    raw = list(struct.unpack_from("<%dh" % n, data, data_start))
+
+    # header min/max of the signal (stored as doubles near 0x100 if present)
+    # fall back to raw scaling
+    ymin = ymax = None
+    for off in (0x100, 0x108, 0x110, 0x118):
+        try:
+            v = struct.unpack_from("<d", data, off)[0]
+            if -1e6 < v < 1e6 and v == v:
+                if ymin is None:
+                    ymin = v
+                elif ymax is None:
+                    ymax = v
+        except Exception:
+            pass
+
+    # time axis: run length in minutes from header (0x100 area) else derive
+    t_start = 0.0
+    t_end = None
+    for off in (0x120, 0x128, 0x130, 0x138):
+        try:
+            v = struct.unpack_from("<f", data, off)[0]
+            if 0.0 < v < 1e4 and v == v:
+                t_end = v
+                break
+        except Exception:
+            pass
+    if t_end is None:
+        t_end = 8.0
+
+    # scale raw counts to signal units
+    if ymin is not None and ymax is not None and ymax != ymin:
+        lo, hi = ymin, ymax
+    else:
+        lo, hi = float(min(raw)), float(max(raw))
+    span = hi - lo if hi != lo else 1.0
+
     rows = []
-    for i, v in enumerate(vals):
-        rows.append([float(i), float(v) * scale])
+    for i, r in enumerate(raw):
+        t = t_start + (t_end - t_start) * (i / max(1, n - 1))
+        y = lo + (r - min(raw)) / (max(raw) - min(raw) or 1) * span
+        rows.append([round(t, 4), round(y, 4)])
+
     return {
         "fields": fields,
         "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
-        "spans": [[0, 0x400, "header"], [0x400, len(data), "compressed data"]],
+        "spans": [[0, 0x400, "header"], [0x400, data_start, "data header"],
+                  [data_start, data_end, "samples int16le"]],
     }

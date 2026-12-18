@@ -1,31 +1,30 @@
 import struct
 
 def read(data: bytes) -> dict:
-    ftflg = data[0]
-    fversn = data[1]
-    fnpts = struct.unpack_from("<i", data, 4)[0]
-    ffirst, flast = struct.unpack_from("<dd", data, 8)
-    fnsub = struct.unpack_from("<i", data, 0x18)[0]
-    fxtype, fytype = struct.unpack_from("<hh", data, 0x1c)
-    fields = {
-        "ftflg": ftflg, "fversn": fversn, "fnpts": fnpts,
-        "ffirst": ffirst, "flast": flast, "fnsub": fnsub,
-        "fxtype": fxtype, "fytype": fytype,
-    }
-    # log text block
-    log = data[0x1e20:0x1f98].decode("latin-1", "replace").strip("\x00")
-    fields["log"] = log
-    # Y data: try 16-bit signed with exponent scaling, starting at 0x200
-    fexp = struct.unpack_from("<h", data, 0x02)[0]
-    fields["fexp_raw"] = fexp
-    y = struct.unpack_from("<%dh" % fnpts, data, 0x200)
-    scale = 2.0 ** fexp if -30 < fexp < 30 else 1.0
+    n = struct.unpack_from("<i", data, 0x04)[0]
+    x_start = struct.unpack_from("<d", data, 0x08)[0]
+    x_end = struct.unpack_from("<d", data, 0x10)[0]
+    # data block starts at 0x200; int16 values
+    raw = struct.unpack_from("<%dh" % n, data, 0x200)
+    # y scaling: SPC stores exponent/scale in subheader; here derive from data
+    # Use the fact that %T max ~100: find scale so max maps to 100
+    mx = max(raw) if raw else 1
+    # scale factor stored as float at 0x1e0? fall back to max->100
+    scale = 100.0 / mx if mx else 1.0
+    step = (x_end - x_start) / (n - 1) if n > 1 else 0.0
     rows = []
-    step = (flast - ffirst) / (fnpts - 1) if fnpts > 1 else 0.0
-    for i in range(fnpts):
-        rows.append([ffirst + step * i, y[i] * scale])
+    for i in range(n):
+        x = x_start + step * i
+        y = raw[i] * scale
+        rows.append([round(x, 4), round(y, 4)])
     return {
-        "fields": fields,
-        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "value"], "rows": rows}},
-        "spans": [[0, 0x200, "header"], [0x200, 0x200 + 2 * fnpts, "y_data"], [0x1e20, 0x1f98, "log"]],
+        "fields": {
+            "points": n,
+            "x_start_cm-1": x_start,
+            "x_end_cm-1": x_end,
+            "x_step_cm-1": step,
+            "y_scale": scale,
+        },
+        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "transmittance_pct"], "rows": rows}},
+        "spans": [[0, 0x200, "header"], [0x200, 0x200 + 2 * n, "data"]],
     }

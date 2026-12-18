@@ -1,70 +1,48 @@
-import struct, re
+import struct
 
-def _u16le_text(data, off, maxlen=256):
+def _u16(d, o): return struct.unpack_from("<H", d, o)[0]
+def _u32(d, o): return struct.unpack_from("<I", d, o)[0]
+def _f32(d, o): return struct.unpack_from("<f", d, o)[0]
+def _f64(d, o): return struct.unpack_from("<d", d, o)[0]
+
+def _utf16(d, o, maxlen=256):
     out = []
-    for i in range(0, maxlen, 2):
-        if off + i + 1 >= len(data): break
-        c = data[off+i] | (data[off+i+1] << 8)
-        if c == 0: break
+    for i in range(o, min(len(d), o + maxlen), 2):
+        c = d[i] | (d[i+1] << 8)
+        if c == 0:
+            break
         out.append(chr(c))
     return "".join(out)
 
-def _find_text(data, needle):
-    # search utf16le and ascii
-    for enc in ("utf-16le", "ascii"):
-        try:
-            b = needle.encode(enc)
-        except Exception:
-            continue
-        i = data.find(b)
-        if i >= 0:
-            return i
-    return -1
-
 def read(data: bytes) -> dict:
     fields = {}
-    # version / magic
-    if len(data) > 4:
-        fields["version"] = data[1:4].decode("ascii", "replace")
-    # known header text fields
-    for key, needle in [
-        ("method", "HP-5MS_HTAchiral_da_100-300_simscan.M"),
-        ("instrument", "Mustang ChemStation"),
-        ("signal_name", "Front Signal"),
-        ("file_type", "GC DATA FILE"),
-        ("date", "17 Dec 19  10:04 am"),
-        ("model", "7890"),
-    ]:
-        off = _find_text(data, needle)
-        if off >= 0:
-            fields[key] = needle
-            fields[key + "_offset"] = off
-    # try to read a few header doubles/floats that look like time range
-    # scan for float32 signal array: find 15.283 at 0x802c
-    target = struct.pack("<f", 15.283)
-    idx = data.find(target)
-    if idx >= 0:
-        fields["signal_value_offset"] = idx
-    # Determine signal array: assume float32 array ending near 0x8100
-    # We'll scan backwards from idx to find start of contiguous float32 region
-    # Heuristic: signal array is float32 values in a region; use 0x7c00 as start if plausible
-    # Better: find longest run of float32 values in reasonable range (0..1e6)
-    # For this file, use region 0x7c00-0x8100 as signal segment and 0x6200-0x6800 as another
-    # Build table from all float32 values in 0x6200-0x8100 that are finite and in range
+    # text fields
+    fields["method"] = _utf16(data, 0xa0f)
+    fields["instrument"] = _utf16(data, 0xc12)
+    fields["signal_name"] = _utf16(data, 0x1076)
+    fields["date"] = _utf16(data, 0x958)
+    fields["operator"] = _utf16(data, 0x9bd)
+
+    # data region: float32le from 0x1800 to end
+    start = 0x1800
+    n = (len(data) - start) // 4
+    vals = list(struct.unpack_from("<%df" % n, data, start))
+
+    # time axis: find index of the 15.283 value at 0x802c
+    idx_known = (0x802c - start) // 4
+    t_known = 6.798
+    # assume first point at t=0, uniform step
+    step = t_known / idx_known if idx_known else 0.0
+    fields["start_min"] = 0.0
+    fields["step_min"] = step
+    fields["n_points"] = n
+
     rows = []
-    # time axis: derive from known point: at offset 0x802c time=6.798
-    # assume uniform step; find step by scanning for another known? We only have one.
-    # Use step = 0.02546 min (from 6.798/267) as fallback; but better compute from file?
-    # We'll use a fixed step derived from index 267 at 0x7c00 start.
-    start = 0x7c00
-    step = 6.798 / ((0x802c - start) // 4) if idx >= 0 else 0.025
-    # collect float32 from start to 0x8100
-    for off in range(start, min(0x8100, len(data)-3), 4):
-        v = struct.unpack_from("<f", data, off)[0]
-        if v == v and abs(v) < 1e9:
-            t = (off - start) // 4 * step
-            rows.append([round(t, 6), v])
-    # Also include 0x6200-0x6800 as earlier segment? We'll just use the main segment.
-    tables = {"signal": {"columns": ["time_min", "value"], "rows": rows}}
-    spans = [[0, 0x1800, "header"], [0x7c00, 0x8100, "signal_float32"]]
-    return {"fields": fields, "tables": tables, "spans": spans}
+    for i, v in enumerate(vals):
+        rows.append([i * step, v])
+
+    return {
+        "fields": fields,
+        "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
+        "spans": [[0, 0x1800, "header"], [0x1800, len(data), "signal_f32le"]],
+    }

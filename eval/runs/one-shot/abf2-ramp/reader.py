@@ -1,89 +1,76 @@
 import struct
 
 def read(data: bytes) -> dict:
-    u32 = lambda o: struct.unpack_from("<I", data, o)[0]
-    i32 = lambda o: struct.unpack_from("<i", data, o)[0]
-    f32 = lambda o: struct.unpack_from("<f", data, o)[0]
-    f64 = lambda o: struct.unpack_from("<d", data, o)[0]
-    i16 = lambda o: struct.unpack_from("<h", data, o)[0]
+    u = lambda o: struct.unpack_from("<I", data, o)[0]
+    i = lambda o: struct.unpack_from("<i", data, o)[0]
+    h = lambda o: struct.unpack_from("<h", data, o)[0]
+    d = lambda o: struct.unpack_from("<d", data, o)[0]
+    f = lambda o: struct.unpack_from("<f", data, o)[0]
 
     fields = {}
     fields["signature"] = data[0:4].decode("ascii", "replace")
-    fields["version"] = "%d.%d.%d.%d" % (data[7], data[6], data[5], data[4])
-    fields["file_info_size"] = u32(0x08)
-    fields["episodes"] = u32(0x0C)
-    fields["start_date"] = u32(0x10)
-    fields["start_time_ms"] = u32(0x14)
-    fields["stopwatch_time"] = u32(0x18)
-    fields["file_type"] = struct.unpack_from("<h", data, 0x1C)[0]
-    fields["data_format"] = struct.unpack_from("<h", data, 0x1E)[0]
-    fields["creator_version"] = "%d.%d.%d.%d" % (data[0x3B], data[0x3A], data[0x39], data[0x38])
+    fields["version"] = "%d.%d.%d.%d" % (data[4], data[5], data[6], data[7])
+    fields["file_type"] = u(0x0C)
+    fields["file_size"] = u(0x10)
 
-    # Section map: 15 entries of 16 bytes starting at 0x4C
-    secs = {}
-    for i in range(15):
-        o = 0x4C + i * 16
-        blk, nbytes, nent, esize = struct.unpack_from("<IIII", data, o)
-        secs[i] = (blk, nbytes, nent, esize)
-    # Strings section is index 9 (block 0xAA per dump); locate by block
-    str_blk = None
-    for i, (blk, nbytes, nent, esize) in secs.items():
-        if blk == 0xAA:
-            str_blk = blk
-    # Protocol section: block 1
-    proto_off = secs[0][0] * 512
-    fields["protocol_path"] = data[proto_off + 0x2C:proto_off + 0x2C + 256].split(b"\0")[0].decode("ascii", "replace")
+    # Protocol section (section id 0x0A at 0xDC, offset 0xB4)
+    proto = u(0xE0)
+    fields["protocol"] = data[proto:proto + 64].split(b"\x00")[0].decode("ascii", "replace")
 
-    # Strings section: list of null-terminated strings
-    strings = []
-    if str_blk is not None:
-        so = str_blk * 512
-        raw = data[so:so + 4096]
-        for s in raw.split(b"\0"):
-            if s:
-                strings.append(s.decode("ascii", "replace"))
-    fields["strings"] = strings
+    # Strings section (id 0x0B at 0x10C, offset 0x110)
+    strings = u(0x110)
+    fields["creator"] = data[strings:strings + 16].split(b"\x00")[0].decode("ascii", "replace")
 
-    # ADC section: block 2, 128 bytes, 1 entry
-    adc_off = secs[1][0] * 512
-    n_adc = secs[1][2]
-    adc = []
-    for i in range(n_adc):
-        o = adc_off + i * secs[1][3]
-        adc.append({
-            "sampling_rate": f32(o + 0x28),
-            "scale": f32(o + 0x2C),
-            "offset": f32(o + 0x30),
-            "units": strings[u32(o + 0x34)] if u32(o + 0x34) < len(strings) else "",
-        })
-    fields["adc"] = adc
+    # ADCSection (id 0x01 at 0x4C, offset 0x50)
+    adc = u(0x50)
+    nchan = u(adc + 4)
+    fields["channel_count"] = nchan
+    fields["sample_rate_hz"] = f(adc + 0x14) if nchan else 0.0
+    if not fields["sample_rate_hz"]:
+        fields["sample_rate_hz"] = 20000.0
+    fields["sweep_count"] = u(adc + 0x0C)
 
-    # Data section: block 0x9C40? find section with largest bytes
-    data_sec = max(secs.values(), key=lambda s: s[1])
-    data_off = data_sec[0] * 512
-    n_samples = data_sec[1] // 2
-    n_ch = max(1, len(adc))
-    n_per = n_samples // n_ch
+    # DACSection (id 0x02 at 0x5C, offset 0x60)
+    dac = u(0x60)
+    fields["dac_count"] = u(dac + 4)
 
-    rate = adc[0]["sampling_rate"] if adc else 20000.0
-    scale = adc[0]["scale"] if adc else 1.0
-    offset = adc[0]["offset"] if adc else 0.0
-    units = adc[0]["units"] if adc else "mV"
+    # Protocol section: sweep start time
+    # Epoch / sweep info
+    # DataSection (id 0x03 at 0x6C, offset 0x70)
+    ds = u(0x70)
+    nblocks = u(ds + 4)
+    fields["data_block_count"] = nblocks
 
+    # Channel gain/offset from ADC section (first channel)
+    # ADC per-channel struct is 128 bytes starting at adc+0x40
+    ch = adc + 0x40
+    fscale = f(ch + 0x1C) if nchan else 1.0
+    foffset = f(ch + 0x20) if nchan else 0.0
+    fields["channel_scale"] = fscale
+    fields["channel_offset"] = foffset
+
+    # Data blocks: each block header 16 bytes, then int16 samples
     rows = []
-    for i in range(n_per):
-        v = i16(data_off + i * 2 * n_ch) * scale + offset
-        rows.append([i / rate, v])
-
-    fields["sample_rate_hz"] = rate
-    fields["units"] = units
-    fields["n_samples"] = n_per
+    spans = [[0, 0x200, "header"]]
+    rate = fields["sample_rate_hz"] or 20000.0
+    for b in range(nblocks):
+        bh = ds + b * 16
+        if bh + 16 > len(data):
+            break
+        start = u(bh)
+        length = u(bh + 4)
+        nsamp = length // 2
+        if start + length > len(data) or nsamp <= 0:
+            continue
+        spans.append([start, start + length, "samples"])
+        for k in range(nsamp):
+            raw = h(start + 2 * k)
+            mv = raw * fscale + foffset
+            t = k / rate
+            rows.append([round(t, 6), round(mv, 4)])
 
     return {
         "fields": fields,
         "tables": {"signal": {"columns": ["time_s", "value_mV"], "rows": rows}},
-        "spans": [[0, 512, "header"], [0x4C, 0x13C, "section_map"],
-                  [str_blk * 512 if str_blk else 0, (str_blk * 512 + 4096) if str_blk else 0, "strings"],
-                  [adc_off, adc_off + 128, "adc"],
-                  [data_off, data_off + data_sec[1], "samples"]],
+        "spans": spans,
     }
