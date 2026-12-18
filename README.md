@@ -31,7 +31,21 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 ## See it work
 
-<!-- GIFs from the real app go here. -->
+**[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes, run on Fireworks Ultra-fast and
+played back in your browser. No sign-in. To decode your own files, [run it](#run-it) with your own key.
+
+An ambulatory ECG record in MIT-BIH format 212: no header, 1,950,000 bytes, two 12-bit leads packed into three
+bytes. Four values read off a printed strip; the reader reproduces all four, including the one kept back from the
+model, in 13 seconds, and a Kaitai Struct spec follows in under a second.
+
+![Readback decoding an ECG record: the byte map lights up as the reader reads it, the decoded trace passes through
+the four values from the printout, and the verdict reads verified in 13 seconds](docs/ecg.gif)
+
+The same values put on 4,032 random bytes. In 177 seconds the model writes 37 readers in 300 turns; none
+reproduces the values, and Readback says so: **cannot verify**. A wrong reader never ships.
+
+![Readback on random bytes: readers fail the checks one after another and the verdict reads cannot verify, with each
+check's reason](docs/control.gif)
 
 ## The problem
 

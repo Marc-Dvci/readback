@@ -587,7 +587,7 @@ function renderLiveChecks(checks, report, held) {
       }
     }
     li.className = cls;
-    li.innerHTML = `<span class="mark">${mark}</span><span><span class="what">${esc(what)}</span><span class="note">${esc(c.kind)}${c.note ? ` · ${esc(c.note)}` : ""}</span>${detail ? `<span class="hint">${esc(detail).slice(0, 220)}</span>` : ""}</span>`;
+    li.innerHTML = `<span class="mark">${mark}</span><span><span class="what">${esc(what)}</span><span class="note">${esc(c.kind)}${c.note ? ` · ${esc(c.note)}` : ""}</span>${detail ? `<span class="hint">${esc(clip(detail, 260))}</span>` : ""}</span>`;
     ul.append(li);
   });
 }
@@ -887,6 +887,16 @@ function tk(ev) {
 function shortModel(m) {
   if (!m) return "model";
   return m.replace(/^accounts\/fireworks\/(models|routers)\//, "");
+}
+
+// Shorten to whole sentences, or whole words with an ellipsis, never mid-word.
+function clip(s, n) {
+  s = String(s ?? "");
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const end = cut.lastIndexOf(". ");
+  if (end > n / 2) return cut.slice(0, end + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")) + "…";
 }
 
 function esc(s) {
