@@ -246,12 +246,13 @@ def feedback(attempt: Attempt, size: int, extra_names: list[str]) -> str:
         attempt.report.to_text(),
         "",
         "Output (first rows):",
-        r.outputs[0].describe(),
+        r.main.describe(),
         "",
         coverage_text(r.coverage[0], size),
     ]
-    if len(r.outputs) > 1:
-        parts.append(f"It also decoded the user's other files: {', '.join(extra_names)}.")
+    decoded_extra = [n for n, o in zip(extra_names, r.outputs[1:], strict=False) if o is not None]
+    if decoded_extra:
+        parts.append(f"It also decoded the user's other files: {', '.join(decoded_extra)}.")
     if r.printed:
         parts += ["Printed:", r.printed[-1500:]]
     return "\n".join(parts)[:FEEDBACK_LIMIT]
@@ -411,11 +412,13 @@ class DecodeRun:
             att = Attempt(k, turn, code, run, None, copied)
         else:
             run = run_reader(code, [self.path, *self.extra_files])
-            report = compare(self.checks, run.outputs[0]) if run.ok else None
+            report = compare(self.checks, run.main) if run.ok else None
             if run.ok and report is not None:
-                for extra, out in zip(self.extra_files, run.outputs[1:], strict=False):
-                    if out.is_empty():
-                        report.issues.append(f"the reader returns nothing for {extra.name}")
+                for extra, out, err in zip(self.extra_files, run.outputs[1:], run.errors[1:], strict=False):
+                    if out is None:
+                        report.issues.append(f"the reader fails on the user's other file {extra.name}: {err[-300:]}")
+                    elif out.is_empty():
+                        report.issues.append(f"the reader returns nothing for the user's other file {extra.name}")
             att = Attempt(k, turn, code, run, report, [])
         st.attempts.append(att)
         if att.run.ok and att.report is not None and (st.best is None or att.score >= st.best.score):
@@ -438,7 +441,7 @@ class DecodeRun:
             "copied": att.copied,
         }
         if r.ok and att.report is not None:
-            out: ReaderOutput = r.outputs[0]
+            out: ReaderOutput = r.main
             ev["report"] = att.report.to_json()
             ev["coverage"] = [list(x) for x in r.coverage[0]]
             ev["spans"] = [list(s) for s in out.spans[:400]]

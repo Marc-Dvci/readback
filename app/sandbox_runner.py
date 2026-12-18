@@ -366,7 +366,19 @@ def _preload() -> None:
             pass
 
 
+def _format_error(e: BaseException) -> str:
+    """The error as the agent should see it: only the reader's own lines, then the exception."""
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == "reader.py"]
+    lines = [f"  reader.py line {f.lineno}, in {f.name}: {(f.line or '').strip()}" for f in frames[-6:]]
+    return "\n".join([*lines, f"{type(e).__name__}: {e}"])[-6000:]
+
+
+def _open_write(path: str) -> int:
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0))
+
+
 def main() -> int:
+    """Exit 0 when the code loaded; each file then has out<i>.bin or err<i>.txt. Exit 1 when the code itself failed."""
     reader_path, out_dir, *files = sys.argv[1:]
     with open(reader_path, encoding="utf-8") as fh:
         code = fh.read()
@@ -374,15 +386,9 @@ def main() -> int:
     for f in files:
         with open(f, "rb") as fh:
             datas.append(fh.read())
-    outs = [
-        os.open(
-            os.path.join(out_dir, f"out{i}.bin"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
-        )
-        for i in range(len(files))
-    ]
-    err_fd = os.open(
-        os.path.join(out_dir, "error.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
-    )
+    outs = [_open_write(os.path.join(out_dir, f"out{i}.bin")) for i in range(len(files))]
+    errs = [_open_write(os.path.join(out_dir, f"err{i}.txt")) for i in range(len(files))]
+    load_err = _open_write(os.path.join(out_dir, "error.txt"))
     linecache.cache["reader.py"] = (len(code), None, code.splitlines(True), "reader.py")
     _preload()
     _limit_resources()
@@ -400,18 +406,22 @@ def main() -> int:
         read = namespace.get("read")
         if not callable(read):
             raise NameError("the reader must define read(data) and return a dict")
-        for i, data in enumerate(datas):
-            tracked = Tracked(data)
-            tracked._mask = bytearray(len(data))
-            result = read(tracked)
-            text = captured.getvalue()[-4000:]
-            os.write(outs[i], _encode(result, _ranges(tracked._mask), text))
-            captured.seek(0)
-            captured.truncate()
-    except BaseException:  # noqa: BLE001 - every failure goes back to the agent as text
-        tb = traceback.format_exc(limit=8)
-        os.write(err_fd, (tb[-6000:] + "\n--- printed ---\n" + captured.getvalue()[-2000:]).encode("utf-8", "replace"))
+    except BaseException as e:  # noqa: BLE001 - every failure goes back to the agent as text
+        os.write(load_err, (_format_error(e) + "\n--- printed ---\n" + captured.getvalue()[-2000:]).encode())
         return 1
+    for i, data in enumerate(datas):
+        tracked = Tracked(data)
+        tracked._mask = bytearray(len(data))
+        try:
+            result = read(tracked)
+            blob = _encode(result, _ranges(tracked._mask), captured.getvalue()[-4000:])
+        except BaseException as e:  # noqa: BLE001
+            text = _format_error(e) + "\n--- printed ---\n" + captured.getvalue()[-2000:]
+            os.write(errs[i], text.encode("utf-8", "replace"))
+        else:
+            os.write(outs[i], blob)
+        captured.seek(0)
+        captured.truncate()
     return 0
 
 

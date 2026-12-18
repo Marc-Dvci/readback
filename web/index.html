@@ -3,24 +3,159 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Readback</title>
-    <meta name="description" content="Decodes files no software can open, and proves it against what you can still see" />
+    <title>Readback: open the files your software forgot</title>
+    <meta
+      name="description"
+      content="Readback decodes files no software can open, and proves it against what you can still see."
+    />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <!-- The card a pasted link shows (Devpost, Discord, LinkedIn): og:image must be an absolute URL. -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Readback" />
-    <meta property="og:description" content="Decodes files no software can open, and proves it against what you can still see" />
-    <meta property="og:image" content="{{DEMO_URL}}og-card.png" />
+    <meta property="og:title" content="Readback: open the files your software forgot" />
+    <meta
+      property="og:description"
+      content="An agent writes a reader for a dead file format and rewrites it until the decoded values match what you can still see."
+    />
+    <meta property="og:image" content="og-card.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
-      <h1>Readback</h1>
-      <p class="lede">Decodes files no software can open, and proves it against what you can still see</p>
-      <button id="run" type="button">Run the example</button>
-      <pre id="out" aria-live="polite"></pre>
-      <p class="foot" id="status"></p>
+    <header class="top">
+      <div class="brand">
+        <img class="mark" src="favicon.svg" alt="" width="28" height="28" />
+        <span class="word">Readback</span>
+        <span class="tag">Open the files your software forgot. Every value checked against what you can still see.</span>
+      </div>
+      <div class="status" id="server-status" aria-live="polite"></div>
+    </header>
+
+    <main class="grid">
+      <section class="col input" aria-labelledby="h-input">
+        <h2 id="h-input" class="sr-only">Input</h2>
+
+        <div class="block">
+          <h3><span class="step">1</span> The file</h3>
+          <label class="drop" id="drop" tabindex="0">
+            <input type="file" id="file" />
+            <span class="drop-main" id="drop-label">Drop a file no software opens</span>
+            <span class="drop-sub" id="drop-sub">or pick a sample below</span>
+          </label>
+          <label class="field">
+            <span>Samples from the case set</span>
+            <select id="sample">
+              <option value="">Choose a sample file</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="block">
+          <h3><span class="step">2</span> What you can still see</h3>
+          <p class="help">Values from a printed report, a photo of the old screen, or your notes. Type them as printed.</p>
+          <ol class="checks-edit" id="checks-edit"></ol>
+          <div class="add-row">
+            <button type="button" class="ghost" data-add="point">+ Point</button>
+            <button type="button" class="ghost" data-add="text">+ Text</button>
+            <button type="button" class="ghost" data-add="number">+ Number</button>
+            <button type="button" class="ghost" data-add="row">+ Row</button>
+            <button type="button" class="ghost" data-add="count">+ Count</button>
+          </div>
+          <label class="field">
+            <span>What you know from elsewhere (optional, one per line)</span>
+            <textarea id="hints" rows="2" placeholder="Sampled at 360 Hz. Time axis in minutes."></textarea>
+          </label>
+          <label class="field">
+            <span>Other files of the same format (optional): the reader must decode them too</span>
+            <input type="file" id="extra" multiple />
+          </label>
+        </div>
+
+        <div class="block">
+          <h3><span class="step">3</span> Decode</h3>
+          <div class="budget" role="radiogroup" aria-label="Time budget">
+            <span>Time budget</span>
+            <label><input type="radio" name="budget" value="60" /> 1 min</label>
+            <label><input type="radio" name="budget" value="180" checked /> 3 min</label>
+            <label><input type="radio" name="budget" value="300" /> 5 min</label>
+          </div>
+          <button type="button" id="go" class="primary">Decode</button>
+          <p class="help" id="go-help"></p>
+        </div>
+
+        <div class="block saved">
+          <h3>Saved runs</h3>
+          <ul id="saved-list" class="saved-list"></ul>
+        </div>
+      </section>
+
+      <section class="col work" aria-labelledby="h-work">
+        <h2 id="h-work" class="sr-only">Decoding</h2>
+        <div class="hexhead">
+          <div>
+            <h3 id="hex-title">The bytes</h3>
+            <p class="help" id="hex-sub">Each cell is a run of bytes. It lights up when the reader uses it.</p>
+          </div>
+          <ul class="legend" aria-label="Hex map legend">
+            <li><i class="k-unread"></i>not read</li>
+            <li><i class="k-read"></i>read by the reader</li>
+            <li><i class="k-text"></i>text</li>
+            <li><i class="k-found"></i>a value you saw</li>
+          </ul>
+        </div>
+        <div class="hexwrap">
+          <canvas id="hex" width="1024" height="300" aria-label="Map of the file's bytes"></canvas>
+          <div id="hex-tip" class="tip" hidden></div>
+        </div>
+
+        <div class="chartwrap" id="chart-wrap" hidden>
+          <h3 id="chart-title">Decoded</h3>
+          <canvas id="chart" width="1024" height="240" aria-label="Chart of the decoded data"></canvas>
+        </div>
+
+        <p class="help run-note" id="run-note" hidden></p>
+        <div class="log" id="log">
+          <div class="empty" id="log-empty">
+            <p class="big">An agent writes a reader for the file, runs it, and checks every value you saw.</p>
+            <p>
+              It rewrites the reader until every value matches, or says it cannot verify. The reader it leaves you is
+              plain Python: the rest of the folder decodes in seconds, with no model.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="col result" aria-labelledby="h-result">
+        <h2 id="h-result" class="sr-only">Result</h2>
+        <div class="verdict idle" id="verdict" aria-live="polite">
+          <div class="v-label" id="v-label">Waiting for a file</div>
+          <div class="v-bar"><div id="v-progress"></div></div>
+          <dl class="v-stats" id="v-stats"></dl>
+        </div>
+
+        <div class="block">
+          <h3>Checks</h3>
+          <ul class="checks-live" id="checks-live"></ul>
+        </div>
+
+        <div class="block" id="outputs" hidden>
+          <h3>What you keep</h3>
+          <ul class="files" id="files"></ul>
+          <details>
+            <summary>Header fields</summary>
+            <dl class="fields" id="fields"></dl>
+          </details>
+        </div>
+
+        <div class="block" id="batch" hidden>
+          <h3>Decode the rest of the folder</h3>
+          <p class="help">The reader runs on its own. No model call, no network.</p>
+          <label class="drop small" id="batch-drop" tabindex="0">
+            <input type="file" id="batch-files" multiple />
+            <span class="drop-main">Drop more files of this format</span>
+          </label>
+          <button type="button" class="ghost" id="batch-sample" hidden>Try it on another file of the same format</button>
+          <div id="batch-result" aria-live="polite"></div>
+        </div>
+      </section>
     </main>
     <script src="app.js"></script>
   </body>
