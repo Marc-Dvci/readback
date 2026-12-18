@@ -352,7 +352,7 @@ const handlers = {
     run.tokens = (run.tokens || 0) + ev.completion_tokens;
     run.modelSeconds = (run.modelSeconds || 0) + ev.seconds;
     run.lastTps = ev.tps;
-    statsRunning();
+    if (!run.verdict) statsRunning();
   },
   probe(ev, run) {
     const div = run.turns[ev.n];
