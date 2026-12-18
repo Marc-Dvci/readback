@@ -39,8 +39,11 @@ A lab manager's 2009 chromatography PC dies. The vendor software will not instal
 thousands of run files sit on a backup disk. What is left: the files, and the printed run reports in a binder.
 
 The same story plays out in archives, hospitals and engineering firms: a file format that only one old program
-could read, and that program is gone. Reverse-engineering a format by hand takes an expert days. Asking a model to
-"convert the file" gives numbers nobody can trust.
+could read, and that program is gone. In one study of a molecular biology teaching lab, 62 % of the instruments'
+data files were in proprietary formats[^1]. People ask in public how to read ChemStation `.ch` files[^2][^3], and
+the open tools for HOBO data loggers say the native `.hobo` file must first be converted to CSV with the vendor's
+software[^4]. Where open readers exist, volunteers reverse-engineered them one format at a time. Asking a model to
+"convert the file" gives numbers nobody can check.
 
 Readback needs two things the user still has: the file, and a few values they can still see, such as a printed
 report, a photo of the old screen, or notes. It returns a reader only when the decoded output reproduces every one
@@ -141,3 +144,9 @@ branches.
 ## License
 
 [MIT](LICENSE). The case files keep their own licences, listed in [cases/README.md](cases/README.md).
+
+[^1]: Ferguson et al., "Lurking in the lab: analysis of data from molecular biology laboratory instruments",
+    Journal of eScience Librarianship: https://publishing.escholarship.umassmed.edu/jeslib/article/id/387
+[^2]: MathWorks Answers, "Import data from *.ch file": https://www.mathworks.com/matlabcentral/answers/2110701-import-data-from-ch-file
+[^3]: entab issue 42, a ChemStation FID file that fails to parse: https://github.com/bovee/entab/issues/42
+[^4]: im-hobo documentation: https://im-hobo.readthedocs.io/en/latest/includeREADME.html
