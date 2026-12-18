@@ -283,3 +283,13 @@ def test_decode_view_shows_typed_values_with_offsets() -> None:
     out = decode_view(FID.read_bytes(), ["0x1800", "f8le", 2])
     assert out.startswith("decode at 0x1800 as f8le, 2 values") and "0x1808: 108109" in out
     assert "give [offset, type, count]" in decode_view(b"", ["0", "f16", 2])
+
+
+def test_a_solved_scale_is_traced_to_the_number_the_file_stores() -> None:
+    unscaled = FID_READER.replace("v * scale", "v")
+    d = run([fenced(unscaled), fenced(FID_READER)])
+    llm = d.llm
+    assert isinstance(llm, ScriptedLLM)
+    note = llm.calls[1][-1]["content"]
+    assert "same factor, 0.000130" in note
+    assert "is stored as 0.00013020833 (f8be at 0x127c)" in note

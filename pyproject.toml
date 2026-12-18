@@ -3,6 +3,8 @@
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+# Readers that the model wrote are kept exactly as it wrote them.
+extend-exclude = ["examples", "runs", "data"]
 
 [tool.ruff.lint]
 # pycodestyle errors, pyflakes, bugbear, import order

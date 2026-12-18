@@ -122,6 +122,19 @@ class CheckResult:
     ratios: dict[str, tuple[float, float]] = field(
         default_factory=dict
     )  # column -> (expected / decoded, expected - decoded)
+    decoded: dict[str, float] = field(default_factory=dict)  # column -> decoded value on the row x points to
+    y_row: tuple[str, int] | None = None  # (table, row) when y sits on exactly one row and x does not match there
+
+
+@dataclass(frozen=True)
+class Finding:
+    kind: str  # scale, offset, linear, disagree, axis
+    column: str
+    a: float
+    b: float
+    text: str
+    points: int
+    rel: float = 1e-4  # how far the solved numbers may be from the stored ones, relative
 
 
 @dataclass
@@ -164,33 +177,126 @@ class Report:
         return "\n".join(lines)
 
     def ratio_notes(self) -> list[str]:
-        """When several points sit on the right axis rows, do their values differ from the decoded ones by one
-        factor (a scale to apply), by one offset, or by neither (the column is the wrong data)?"""
-        by_col: dict[str, list[tuple[float, float]]] = {}
+        return [f.text for f in self.findings()]
+
+    def findings(self) -> list[Finding]:
+        """What plain arithmetic says about the failed points: the values are the decoded column times a factor, plus
+        an offset, or a line in it; or the axis is a line in the row number. Code solves these; the model then has
+        to find where the file stores the numbers."""
+        found: list[Finding] = []
+        by_col: dict[str, list[tuple[float, float, float]]] = {}
         for r in self.results:
-            for col, pair in r.ratios.items():
-                by_col.setdefault(col, []).append(pair)
-        notes = []
-        for col, pairs in by_col.items():
-            if len(pairs) < 2:
+            if r.matched or r.check.kind != "point":
                 continue
-            ratios = np.array([p[0] for p in pairs])
-            diffs = np.array([p[1] for p in pairs])
+            p = Printed.parse(r.check.y)
+            for col, val in r.decoded.items():
+                by_col.setdefault(col, []).append((val, p.value, p.tol))
+        for col, pts in by_col.items():
+            if len(pts) < 2:
+                continue
             name = col.split(".", 1)[1]
-            if np.all(np.abs(ratios / ratios[0] - 1) < 0.005):
-                notes.append(
-                    f"Every point differs from column {name!r} by the same factor, {ratios[0]:.8g}: the "
-                    "values need that scale (often stored in the header; find_number it)."
+            v = np.array([q[0] for q in pts])
+            y = np.array([q[1] for q in pts])
+            tol = np.array([q[2] for q in pts])
+            ratios = np.divide(y, v, out=np.full_like(y, np.nan), where=v != 0)
+            med = float(np.median(ratios)) if np.isfinite(ratios).all() else 0.0
+            agree = np.abs(ratios / med - 1) < 0.005 if med else np.zeros(len(ratios), dtype=bool)
+            if med and agree.sum() >= max(2, len(pts) - 1):
+                # The factor lies in every agreeing point's interval [(y - tol) / v, (y + tol) / v].
+                lo = np.minimum((y - tol) / v, (y + tol) / v)[agree].max()
+                hi = np.maximum((y - tol) / v, (y + tol) / v)[agree].min()
+                k = float((lo + hi) / 2) if lo <= hi else med
+                rel = float(abs(hi - lo) / 2 / abs(k)) if lo <= hi else 1e-4
+                found.append(
+                    Finding(
+                        "scale",
+                        name,
+                        k,
+                        0.0,
+                        (
+                            f"Every point differs from column {name!r} by the same factor, {k:.8g}: the values need that "
+                            "scale (often stored in the header)."
+                        ),
+                        len(pts),
+                        max(2e-6, rel),
+                    )
                 )
-            elif np.all(np.abs(diffs - diffs[0]) <= 1e-6 * max(1.0, float(np.abs(diffs).max())) + 1e-9):
-                notes.append(f"Every point differs from column {name!r} by the same offset, {diffs[0]:.8g}.")
-            else:
-                shown = ", ".join(f"{r:.4g}" for r in ratios)
-                notes.append(
-                    f"Points disagree on the factor to column {name!r} ({shown}): that column is not a "
-                    "scaled copy of the values. Check the sample type, the start offset and the record size."
+                continue
+            diffs = y - v
+            if np.all(np.abs(diffs - diffs[0]) <= 2 * tol + 1e-9):
+                d = float(np.median(diffs))
+                found.append(
+                    Finding(
+                        "offset",
+                        name,
+                        1.0,
+                        d,
+                        f"Every point differs from column {name!r} by the same offset, {d:.8g}.",
+                        len(pts),
+                    )
                 )
-        return notes
+                continue
+            if len(set(v.tolist())) >= 2:
+                a_, b_ = np.polyfit(v, y, 1)
+                resid = np.abs(y - (a_ * v + b_))
+                if np.all(resid <= 3 * tol + 1e-9):
+                    sure = "" if len(pts) >= 3 else " (two points: a third point would confirm it)"
+                    found.append(
+                        Finding(
+                            "linear",
+                            name,
+                            float(a_),
+                            float(b_),
+                            (
+                                f"The values are a line in column {name!r}: value = {a_:.10g} x {name} + {b_:.10g}{sure}. "
+                                "Find the scale and the offset the header stores."
+                            ),
+                            len(pts),
+                        )
+                    )
+                    continue
+            shown = ", ".join(f"{r:.4g}" for r in ratios)
+            found.append(
+                Finding(
+                    "disagree",
+                    name,
+                    0.0,
+                    0.0,
+                    (
+                        f"Points disagree on the factor to column {name!r} ({shown}) and fit no line in it: that column is not "
+                        "the values. Check the sample type, the start offset and the record size."
+                    ),
+                    len(pts),
+                )
+            )
+        rows: dict[str, list[tuple[int, float, float]]] = {}
+        for r in self.results:
+            if not r.matched and r.y_row is not None:
+                px = Printed.parse(r.check.x)
+                rows.setdefault(r.y_row[0], []).append((r.y_row[1], px.value, px.tol))
+        for table, axis_pts in rows.items():
+            if len(axis_pts) < 2 or len({q[0] for q in axis_pts}) < 2:
+                continue
+            idx = np.array([q[0] for q in axis_pts], dtype=float)
+            x = np.array([q[1] for q in axis_pts])
+            xtol = np.array([q[2] for q in axis_pts])
+            a_, b_ = np.polyfit(idx, x, 1)
+            if a_ != 0 and np.all(np.abs(x - (a_ * idx + b_)) <= 3 * xtol + 1e-9):
+                sure = "" if len(axis_pts) >= 3 else " (from two points)"
+                found.append(
+                    Finding(
+                        "axis",
+                        table,
+                        float(a_),
+                        float(b_),
+                        (
+                            f"Where the user's y values sit in table {table!r}, their x values fit x = {a_:.10g} x row + "
+                            f"{b_:.10g}{sure}: the axis starts at {b_:.8g} and steps by {a_:.8g} per row."
+                        ),
+                        len(axis_pts),
+                    )
+                )
+        return found
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -332,13 +438,13 @@ def _match_point(check: Check, out: ReaderOutput) -> CheckResult:
                     i = int(hit[0])
                     where = f"table {t.name!r}, row {i}: {cx.name}={cx.num[i]:.8g}, {cy.name}={cy.num[i]:.8g}"
                     return CheckResult(check, True, where, table=t.name, axis=cx.name)
-    hint, ratios = _point_hint(check, px, py, out)
-    return CheckResult(check, False, hint=hint, ratios=ratios)
+    hint, ratios, decoded, y_row = _point_hint(check, px, py, out)
+    return CheckResult(check, False, hint=hint, ratios=ratios, decoded=decoded, y_row=y_row)
 
 
 def _point_hint(
     check: Check, px: Printed, py: Printed, out: ReaderOutput
-) -> tuple[str, dict[str, tuple[float, float]]]:
+) -> tuple[str, dict[str, tuple[float, float]], dict[str, float], tuple[str, int] | None]:
     """Why a point did not match, looking first at the columns that can be an axis."""
     axes = [(t, c) for t in out.tables for c in _axis_columns(t)]
     for t, cx in axes:
@@ -349,6 +455,7 @@ def _point_hint(
         others = [c for c in t.numeric_columns() if c is not cx and i < len(c)]
         vals = ", ".join(f"{c.name}={c.num[i]:.8g}" for c in others[:6]) or "no other numbers"
         ratios = {f"{t.name}.{c.name}": (py.value / c.num[i], py.value - c.num[i]) for c in others[:3] if c.num[i]}
+        decoded = {f"{t.name}.{c.name}": float(c.num[i]) for c in others[:3] if np.isfinite(c.num[i])}
         shown = [f"{k.split('.', 1)[1]}: {r:.6g}" for k, (r, _) in ratios.items()]
         hint = (
             f"x={check.x} is in axis column {cx.name!r} (table {t.name!r}, row {i}); that row has {vals}; "
@@ -357,8 +464,9 @@ def _point_hint(
         shift = _nearby_row(others, i, py)
         if shift:
             hint += f". y={check.y} is {shift}: shift the axis by that many steps (check its start)"
-        return hint, ratios
-    return _point_hint_no_x(check, px, py, out, axes), {}
+        return hint, ratios, decoded, None
+    hint, y_row = _point_hint_no_x(check, px, py, out, axes)
+    return hint, {}, {}, y_row
 
 
 def _nearby_row(cols: list[Column], i: int, py: Printed, reach: int = 8) -> str:
@@ -373,9 +481,21 @@ def _nearby_row(cols: list[Column], i: int, py: Printed, reach: int = 8) -> str:
     return ""
 
 
+def _unique_y_row(out: ReaderOutput, py: Printed) -> tuple[Table, Column, int] | None:
+    """The one row where y appears, in the first column where it appears exactly once."""
+    for t in out.tables:
+        for cy in t.numeric_columns():
+            rows = np.flatnonzero(_close(cy, py))
+            if len(rows) == 1:
+                return t, cy, int(rows[0])
+    return None
+
+
 def _point_hint_no_x(
     check: Check, px: Printed, py: Printed, out: ReaderOutput, axes: list[tuple[Table, Column]]
-) -> str:
+) -> tuple[str, tuple[str, int] | None]:
+    unique = _unique_y_row(out, py)
+    y_row = (unique[0].name, unique[2]) if unique else None
     for t in out.tables:
         for cy in t.numeric_columns():
             rows = np.flatnonzero(_close(cy, py))
@@ -390,14 +510,17 @@ def _point_hint_no_x(
             return (
                 f"y={check.y} is in column {cy.name!r} (table {t.name!r}, row {i}), where the axis says "
                 f"{', '.join(xs)} instead of x={check.x}"
-                + (f" (decoded / expected = {ratio:.6g}: check the axis start, step and units)" if ratio else "")
+                + (f" (decoded / expected = {ratio:.6g}: check the axis start, step and units)" if ratio else ""),
+                y_row,
             )
     if not axes:
         if not any(t.numeric_columns() for t in out.tables):
-            return "no decoded table has numeric columns"
+            return "no decoded table has numeric columns", y_row
+        where = f" (y={check.y} is in column {unique[1].name!r}, row {unique[2]})" if unique else ""
         return (
             "no column rises or falls steadily, so there is no axis for x: put the axis (time, wavelength, or "
-            "index times step) in its own column, in the same rows as the values"
+            f"index times step) in its own column, in the same rows as the values{where}",
+            y_row,
         )
     t, cx = axes[0]
     finite = cx.num[np.isfinite(cx.num)]
@@ -408,11 +531,13 @@ def _point_hint_no_x(
         return (
             f"no row of the axis column {cx.name!r} (table {t.name!r}) is within the printed precision of "
             f"x={check.x}: the nearest is row {j} = {cx.num[j]:.8g}, and the step is {step:.6g} over {len(finite)} "
-            "rows. The step or the number of samples is probably wrong."
+            "rows. The step or the number of samples is probably wrong.",
+            y_row,
         )
     return (
         f"x={check.x} is outside the axis column {cx.name!r} (table {t.name!r}), which runs from "
-        f"{finite[0]:.8g} to {finite[-1]:.8g} over {len(finite)} rows (check the axis start, step and units)"
+        f"{finite[0]:.8g} to {finite[-1]:.8g} over {len(finite)} rows (check the axis start, step and units)",
+        y_row,
     )
 
 

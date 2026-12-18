@@ -292,3 +292,90 @@ def describe_guesses(guesses: list[TypeGuess]) -> str:
     if not guesses or guesses[0].roughness > 0.5:
         return "  no plain numeric type gives a smooth series here: the samples are packed, delta-encoded or compressed"
     return "\n".join(lines)
+
+
+HEADER_TYPES: tuple[tuple[str, str], ...] = (
+    ("f8le", "<f8"),
+    ("f8be", ">f8"),
+    ("f4le", "<f4"),
+    ("f4be", ">f4"),
+    ("i4le", "<i4"),
+    ("i4be", ">i4"),
+    ("i2le", "<i2"),
+    ("i2be", ">i2"),
+)
+CONSTANTS: tuple[tuple[str, float], ...] = (
+    ("10", 10.0),
+    ("100", 100.0),
+    ("1000", 1000.0),
+    ("1e6", 1e6),
+    ("60", 60.0),
+    ("3600", 3600.0),
+    ("60000", 60000.0),
+    ("2^15", 32768.0),
+    ("2^16", 65536.0),
+    ("2^31", 2147483648.0),
+)
+
+
+def header_numbers(data: bytes, end: int = 0x4000, step: int = 2) -> list[tuple[float, str]]:
+    """Plausible numbers stored in the first `end` bytes, with where and how each is stored."""
+    out: dict[float, str] = {}
+    blob = data[: min(len(data), end)]
+    for kind, code in HEADER_TYPES:
+        dt = np.dtype(code)
+        for off in range(0, len(blob) - dt.itemsize + 1, step):
+            with np.errstate(all="ignore"):
+                v = float(np.frombuffer(blob, dtype=dt, count=1, offset=off)[0])
+            if not np.isfinite(v) or v == 0 or abs(v) < 1e-9 or abs(v) > 1e9:
+                continue
+            if dt.kind == "f" and abs(v) < 1e-6:
+                continue
+            if dt.kind == "i" and abs(v) < 2:
+                continue
+            out.setdefault(v, f"{v:.8g} ({kind} at 0x{off:x})")
+    return sorted(((v, d) for v, d in out.items()), key=lambda t: t[0])
+
+
+def explain_number(data: bytes, target: float, rel: float = 2e-6, limit: int = 4) -> list[str]:
+    """Which stored numbers make `target`: one number, its inverse, or a product or quotient of two
+    (or of one and a usual constant). Plain arithmetic over the file's first bytes; no model."""
+    if not np.isfinite(target) or target == 0:
+        return []
+    nums = header_numbers(data)
+    if not nums:
+        return []
+    vals = np.array([v for v, _ in nums])
+    desc = [d for _, d in nums]
+    found: list[str] = []
+
+    def close(x: np.ndarray) -> np.ndarray:
+        with np.errstate(all="ignore"):
+            return np.abs(x / target - 1) <= rel
+
+    for i in np.flatnonzero(close(vals))[:limit]:
+        found.append(f"{target:.8g} is stored as {desc[i]}")
+    for i in np.flatnonzero(close(1.0 / vals))[:limit]:
+        found.append(f"{target:.8g} = 1 / {desc[i]}")
+    for cname, c in CONSTANTS:
+        for i in np.flatnonzero(close(vals / c))[:2]:
+            found.append(f"{target:.8g} = {desc[i]} / {cname}")
+        for i in np.flatnonzero(close(vals * c))[:2]:
+            found.append(f"{target:.8g} = {desc[i]} x {cname}")
+        for i in np.flatnonzero(close(c / vals))[:2]:
+            found.append(f"{target:.8g} = {cname} / {desc[i]}")
+    if len(found) < limit and len(vals) <= 3000:
+        with np.errstate(all="ignore"):
+            quot = vals[:, None] / vals[None, :]
+            prod = vals[:, None] * vals[None, :]
+        for i, j in zip(*np.nonzero(close(quot)), strict=True):
+            if i != j:
+                found.append(f"{target:.8g} = {desc[i]} / {desc[j]}")
+            if len(found) >= limit * 2:
+                break
+        for i, j in zip(*np.nonzero(close(prod)), strict=True):
+            if i < j:
+                found.append(f"{target:.8g} = {desc[i]} x {desc[j]}")
+            if len(found) >= limit * 3:
+                break
+    return found[:limit]

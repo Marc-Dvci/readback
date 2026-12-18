@@ -219,9 +219,24 @@ def test_points_that_share_one_factor_say_which_scale_to_apply() -> None:
 
 def test_points_that_disagree_on_the_factor_point_at_the_wrong_type() -> None:
     t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
-    report = compare([Check("point", x="0.1", y="5.0"), Check("point", x="0.3", y="400")], out(t))
-    notes = report.ratio_notes()
-    assert any("disagree on the factor" in n for n in notes) and "Check the sample type" in report.to_text()
+    checks = [Check("point", x="0.1", y="5.0"), Check("point", x="0.2", y="900"), Check("point", x="0.3", y="40.5")]
+    notes = compare(checks, out(t)).ratio_notes()
+    assert any("disagree on the factor" in n and "fit no line" in n for n in notes)
+
+
+def test_points_on_a_line_give_the_scale_and_the_offset() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3], [10.0, 20.0, 30.0, 40.0])
+    checks = [Check("point", x="0.1", y="45.0"), Check("point", x="0.2", y="65.0"), Check("point", x="0.3", y="85.0")]
+    findings = compare(checks, out(t)).findings()
+    line = next(f for f in findings if f.kind == "linear")
+    assert abs(line.a - 2.0) < 1e-9 and abs(line.b - 5.0) < 1e-9
+
+
+def test_where_the_values_sit_gives_the_axis() -> None:
+    t = Table("t", [Column("v", True, num=np.array([3.0, 7.0, 1.0, 9.0, 4.0, 8.0]))])
+    checks = [Check("point", x="1.25", y="7.0"), Check("point", x="1.75", y="9.0"), Check("point", x="2.25", y="8.0")]
+    axis = next(f for f in compare(checks, out(t)).findings() if f.kind == "axis")
+    assert abs(axis.a - 0.25) < 1e-9 and abs(axis.b - 1.0) < 1e-9
 
 
 def test_points_that_share_one_offset_say_so() -> None:

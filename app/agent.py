@@ -346,6 +346,34 @@ def coverage_text(ranges: list[tuple[int, int]], size: int) -> str:
     )
 
 
+def stored_numbers_note(attempt: Attempt, data: bytes) -> str:
+    """For each factor, offset, step or start the checks solved, the numbers in the file that make it."""
+    if attempt.report is None:
+        return ""
+    lines: list[str] = []
+    for f in attempt.report.findings():
+        wanted: list[tuple[str, float]] = []
+        if f.kind == "scale":
+            wanted = [("factor", f.a)]
+        elif f.kind == "linear":
+            wanted = [("scale", f.a), ("offset", f.b)]
+        elif f.kind == "offset":
+            wanted = [("offset", f.b)]
+        elif f.kind == "axis":
+            wanted = [("axis step", f.a), ("axis start", f.b)]
+        for label, value in wanted:
+            if value == 0:
+                continue
+            ways = bytescan.explain_number(data, value, rel=f.rel)
+            if ways:
+                lines.append(f"- {label} {value:.8g} for {f.column!r}: " + "; ".join(ways))
+    if not lines:
+        return ""
+    return "Numbers stored in the file that make what the checks solved (the first is usually right):\n" + "\n".join(
+        lines
+    )
+
+
 def feedback(attempt: Attempt, size: int, extra_names: list[str]) -> str:
     r = attempt.run
     head = f"Reader attempt {attempt.n}:"
@@ -544,6 +572,9 @@ class DecodeRun:
                 previous_best_attempt = st.best
                 attempt = self._attempt(codes[-1], n)
                 replies.append(feedback(attempt, len(self.data), [p.name for p in self.extra_files]))
+                stored = stored_numbers_note(attempt, self.data)
+                if stored:
+                    replies.append(stored)
                 if st.verified:
                     return
                 replies.append(self._progress_note(attempt, previous_best, previous_best_attempt))
