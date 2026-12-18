@@ -164,11 +164,28 @@ def build(raw: Path) -> list[Case]:
     sha = (raw / "rainbow.sha").read_text().strip()
     cases: list[Case] = []
 
-    def chem_case(cid: str, title: str, year: str, fname: str, rpath: str, sib: str | None, sib_path: str | None,
-                  text_keys: list[str], number_key: str | None) -> Case:
+    def chem_case(
+        cid: str,
+        title: str,
+        year: str,
+        fname: str,
+        rpath: str,
+        sib: str | None,
+        sib_path: str | None,
+        text_keys: list[str],
+        number_key: str | None,
+    ) -> Case:
         meta, series = chemstation(raw / fname)
-        c = Case(cid, title, "Agilent ChemStation .ch", year, fname, RAINBOW.format(sha=sha, path=rpath),
-                 "LGPL-3.0 (rainbow test inputs)", sibling=sib)
+        c = Case(
+            cid,
+            title,
+            "Agilent ChemStation .ch",
+            year,
+            fname,
+            RAINBOW.format(sha=sha, path=rpath),
+            "LGPL-3.0 (rainbow test inputs)",
+            sibling=sib,
+        )
         c.fields, c.series = meta, series
         c.hints = ["Agilent ChemStation chromatogram (one detector signal). Time axis in minutes."]
         for k in text_keys:
@@ -182,22 +199,59 @@ def build(raw: Path) -> list[Case]:
             c.sibling_fields, c.sibling_series = chemstation(raw / sib)
         return c
 
-    cases.append(chem_case(
-        "chemstation-dad-2006", "HPLC diode-array run, ChemStation 2006", "2006", "rainbow_brown.D_dad1A.ch",
-        "brown.D/dad1A.ch", "rainbow_brown.D_dad1B.ch", "brown.D/dad1B.ch", ["method", "date"], "wavelength"))
-    cases.append(chem_case(
-        "chemstation-adc-2018", "HPLC analog detector run, ChemStation 2018", "2018", "rainbow_red.D_ADC1A.CH",
-        "red.D/ADC1A.CH", "rainbow_orange.D_ADC1A.CH", "orange.D/ADC1A.CH", ["method", "date"], None))
-    cases.append(chem_case(
-        "chemstation-fid-2019", "GC flame-ionisation run, ChemStation 2019", "2019", "rainbow_yellow.D_FID1A.ch",
-        "yellow.D/FID1A.ch", "rainbow_pink.D_DAD1A.ch", "pink.D/DAD1A.ch", ["method", "instrument"], None))
+    cases.append(
+        chem_case(
+            "chemstation-dad-2006",
+            "HPLC diode-array run, ChemStation 2006",
+            "2006",
+            "rainbow_brown.D_dad1A.ch",
+            "brown.D/dad1A.ch",
+            "rainbow_brown.D_dad1B.ch",
+            "brown.D/dad1B.ch",
+            ["method", "date"],
+            "wavelength",
+        )
+    )
+    cases.append(
+        chem_case(
+            "chemstation-adc-2018",
+            "HPLC analog detector run, ChemStation 2018",
+            "2018",
+            "rainbow_red.D_ADC1A.CH",
+            "red.D/ADC1A.CH",
+            "rainbow_orange.D_ADC1A.CH",
+            "orange.D/ADC1A.CH",
+            ["method", "date"],
+            None,
+        )
+    )
+    cases.append(
+        chem_case(
+            "chemstation-fid-2019",
+            "GC flame-ionisation run, ChemStation 2019",
+            "2019",
+            "rainbow_yellow.D_FID1A.ch",
+            "yellow.D/FID1A.ch",
+            "rainbow_pink.D_DAD1A.ch",
+            "pink.D/DAD1A.ch",
+            ["method", "instrument"],
+            None,
+        )
+    )
 
     # Axon ABF 1.8, four channels
     fname = "pyabf_pclamp11_4ch_abf1.abf"
     meta, series = abf(raw / fname)
-    c = Case("abf1-4ch", "Patch-clamp recording, four channels, Axon ABF 1", "Axon Binary Format 1.8", "2018", fname,
-             PYABF.format(path="pclamp11_4ch_abf1.abf"), "MIT (pyABF sample data)",
-             sibling="pyabf_invalidDate-abf1.abf")
+    c = Case(
+        "abf1-4ch",
+        "Patch-clamp recording, four channels, Axon ABF 1",
+        "Axon Binary Format 1.8",
+        "2018",
+        fname,
+        PYABF.format(path="pclamp11_4ch_abf1.abf"),
+        "MIT (pyABF sample data)",
+        sibling="pyabf_invalidDate-abf1.abf",
+    )
     c.fields, c.series = meta, series
     c.hints = ["Axon pCLAMP recording (.abf), episodic sweeps. Sweep time in seconds, current in pA."]
     c.checks.append({"kind": "number", "value": "20000", "note": "sample rate per channel, Hz"})
@@ -212,8 +266,16 @@ def build(raw: Path) -> list[Case]:
     # Axon ABF 2.6, one channel
     fname = "pyabf_17o05027_ic_ramp.abf"
     meta, series = abf(raw / fname)
-    c = Case("abf2-ramp", "Current-clamp ramp, Axon ABF 2", "Axon Binary Format 2.6", "2017", fname,
-             PYABF.format(path="17o05027_ic_ramp.abf"), "MIT (pyABF sample data)", sibling="pyabf_18807005.abf")
+    c = Case(
+        "abf2-ramp",
+        "Current-clamp ramp, Axon ABF 2",
+        "Axon Binary Format 2.6",
+        "2017",
+        fname,
+        PYABF.format(path="17o05027_ic_ramp.abf"),
+        "MIT (pyABF sample data)",
+        sibling="pyabf_18807005.abf",
+    )
     c.fields, c.series = meta, series
     c.hints = ["Axon pCLAMP recording (.abf). Sweep time in seconds, membrane potential in mV."]
     c.checks.append({"kind": "text", "value": "0111 continuous ramp", "note": "protocol name"})
@@ -228,24 +290,41 @@ def build(raw: Path) -> list[Case]:
     # MIT-BIH format 212, two leads, no header in the file
     fname = "mitdb/100.dat"
     meta, series = mitdb(raw / fname)
-    c = Case("mitbih-212", "Ambulatory ECG, MIT-BIH record 100, format 212", "MIT-BIH format 212", "1980", fname,
-             MITDB.format(path="100.dat"), "ODC-By 1.0 (PhysioNet)", sibling="mitdb/101.dat")
+    c = Case(
+        "mitbih-212",
+        "Ambulatory ECG, MIT-BIH record 100, format 212",
+        "MIT-BIH format 212",
+        "1980",
+        fname,
+        MITDB.format(path="100.dat"),
+        "ODC-By 1.0 (PhysioNet)",
+        sibling="mitdb/101.dat",
+    )
     c.fields, c.series = meta, series
     c.hints = [
         "Two-lead ECG from a Holter tape, digitised at 360 samples per second per lead.",
         "The file holds the samples only. The printout gives lead MLII in mV.",
     ]
     t, y = series["time_s"], series["lead0"]
-    c.checks += point_checks(t, y, 3, [int(np.argmax(y[:3600])), 1000, 360 * 600 + 7, 360 * 1700 + 11],
-                             "lead MLII: seconds, mV")
+    c.checks += point_checks(
+        t, y, 3, [int(np.argmax(y[:3600])), 1000, 360 * 600 + 7, 360 * 1700 + 11], "lead MLII: seconds, mV"
+    )
     c.sibling_fields, c.sibling_series = mitdb(raw / "mitdb/101.dat")
     cases.append(c)
 
     # Galactic SPC, FT-IR spectrum
     fname = "spc_Ft-ir.spc"
     meta, series = spc(raw / fname)
-    c = Case("spc-ftir", "FT-IR spectrum, Galactic SPC", "Galactic SPC", "1996", fname, SPCREPO.format(path="Ft-ir.spc"),
-             "GPL-3.0 (spc test data)", sibling="spc_TS01.SPC")
+    c = Case(
+        "spc-ftir",
+        "FT-IR spectrum, Galactic SPC",
+        "Galactic SPC",
+        "1996",
+        fname,
+        SPCREPO.format(path="Ft-ir.spc"),
+        "GPL-3.0 (spc test data)",
+        sibling="spc_TS01.SPC",
+    )
     c.fields, c.series = meta, series
     c.hints = ["Galactic GRAMS .spc spectrum. X in wavenumbers (cm-1)."]
     c.checks.append({"kind": "count", "value": str(meta["points"]), "note": "points in the spectrum"})
@@ -257,8 +336,16 @@ def build(raw: Path) -> list[Case]:
     # Galactic SPC, Raman spectrum (x values computed from first/last x)
     fname = "spc_RAMAN.SPC"
     meta, series = spc(raw / fname)
-    c = Case("spc-raman", "Raman spectrum, Galactic SPC", "Galactic SPC", "1996", fname, SPCREPO.format(path="RAMAN.SPC"),
-             "GPL-3.0 (spc test data)", sibling="spc_KRY3.SPC")
+    c = Case(
+        "spc-raman",
+        "Raman spectrum, Galactic SPC",
+        "Galactic SPC",
+        "1996",
+        fname,
+        SPCREPO.format(path="RAMAN.SPC"),
+        "GPL-3.0 (spc test data)",
+        sibling="spc_KRY3.SPC",
+    )
     c.fields, c.series = meta, series
     c.hints = ["Galactic GRAMS .spc spectrum. X in wavenumbers (cm-1)."]
     c.checks.append({"kind": "count", "value": str(meta["points"]), "note": "points in the spectrum"})
@@ -270,16 +357,28 @@ def build(raw: Path) -> list[Case]:
     # dBase III table
     fname = "ne_110m_admin_0_countries.dbf"
     meta, series, recs = dbase(raw / fname)
-    c = Case("dbase-countries", "Country table, dBase III", "dBase III", "1990s format", fname,
-             NE.format(path="110m_cultural/ne_110m_admin_0_countries.dbf"), "Public domain (Natural Earth)",
-             sibling="ne_110m_rivers.dbf")
+    c = Case(
+        "dbase-countries",
+        "Country table, dBase III",
+        "dBase III",
+        "1990s format",
+        fname,
+        NE.format(path="110m_cultural/ne_110m_admin_0_countries.dbf"),
+        "Public domain (Natural Earth)",
+        sibling="ne_110m_rivers.dbf",
+    )
     c.fields, c.series = meta, series
     c.hints = ["A dBase table. The old browse screen showed one record per line."]
     c.checks.append({"kind": "count", "value": str(meta["records"]), "note": "records"})
     for i in (0, 100):
         r = recs[i]
-        c.checks.append({"kind": "row", "values": [r["SOVEREIGNT"], r["CONTINENT"], fmt_num(float(r["POP_EST"]), 0)],
-                         "note": f"record {i + 1}: sovereignty, continent, population"})
+        c.checks.append(
+            {
+                "kind": "row",
+                "values": [r["SOVEREIGNT"], r["CONTINENT"], fmt_num(float(r["POP_EST"]), 0)],
+                "note": f"record {i + 1}: sovereignty, continent, population",
+            }
+        )
     sm, ss, _ = dbase(raw / "ne_110m_rivers.dbf")
     c.sibling_fields, c.sibling_series = sm, ss
     cases.append(c)
@@ -289,8 +388,16 @@ def build(raw: Path) -> list[Case]:
     rng = np.random.default_rng(20261218)
     noise = rng.integers(0, 256, size=(raw / base.file).stat().st_size, dtype=np.uint8).tobytes()
     (raw / "control_noise.bin").write_bytes(noise)
-    c = Case("control-noise", "Control: random bytes with a chromatogram's values", "none", "-", "control_noise.bin",
-             "generated by build_cases.py (seed 20261218)", "CC0", expect="cannot_verify")
+    c = Case(
+        "control-noise",
+        "Control: random bytes with a chromatogram's values",
+        "none",
+        "-",
+        "control_noise.bin",
+        "generated by build_cases.py (seed 20261218)",
+        "CC0",
+        expect="cannot_verify",
+    )
     c.hints, c.checks = list(base.hints), [dict(x) for x in base.checks]
     cases.append(c)
 
@@ -300,8 +407,16 @@ def build(raw: Path) -> list[Case]:
     (raw / "control_truncated.ch").write_bytes(data[:cut])
     y, x = fid.series["signal"], fid.series["time_min"]
     n = len(y)
-    c = Case("control-truncated", "Control: a chromatogram cut at 30 % of its length", "Agilent ChemStation .ch", "-", "control_truncated.ch",
-             fid.source + " (first 30 % of the bytes)", fid.licence, expect="cannot_verify")
+    c = Case(
+        "control-truncated",
+        "Control: a chromatogram cut at 30 % of its length",
+        "Agilent ChemStation .ch",
+        "-",
+        "control_truncated.ch",
+        fid.source + " (first 30 % of the bytes)",
+        fid.licence,
+        expect="cannot_verify",
+    )
     c.hints = list(fid.hints)
     c.checks = [dict(ch) for ch in fid.checks if ch["kind"] != "point"]
     c.checks += point_checks(x, y, 3, [int(n * 0.6), int(n * 0.75), int(n * 0.9)], "cursor readout: minutes, signal")
@@ -309,9 +424,16 @@ def build(raw: Path) -> list[Case]:
 
     sibling_b = "rainbow_brown.D_dad1B.ch"
     shutil.copyfile(raw / sibling_b, raw / "control_mismatch.ch")
-    c = Case("control-mismatch", "Control: the 210 nm signal with the 254 nm signal's values", "Agilent ChemStation .ch", "-",
-             "control_mismatch.ch", RAINBOW.format(sha=sha, path="brown.D/dad1B.ch"), base.licence,
-             expect="cannot_verify")
+    c = Case(
+        "control-mismatch",
+        "Control: the 210 nm signal with the 254 nm signal's values",
+        "Agilent ChemStation .ch",
+        "-",
+        "control_mismatch.ch",
+        RAINBOW.format(sha=sha, path="brown.D/dad1B.ch"),
+        base.licence,
+        expect="cannot_verify",
+    )
     c.hints = list(base.hints)
     c.checks = [dict(ch) for ch in base.checks if ch["kind"] == "point"]
     cases.append(c)
@@ -332,9 +454,16 @@ def write(cases: list[Case], raw: Path) -> None:
         name = Path(c.file).name.removeprefix("rainbow_").removeprefix("pyabf_").removeprefix("spc_")
         shutil.copyfile(raw / c.file, fdir / name)
         entry: dict[str, Any] = {
-            "id": c.id, "title": c.title, "format": c.format, "year": c.year, "file": f"files/{c.id}/{name}",
-            "sha256": sha256(fdir / name), "bytes": (fdir / name).stat().st_size, "source": c.source,
-            "licence": c.licence, "expect": c.expect,
+            "id": c.id,
+            "title": c.title,
+            "format": c.format,
+            "year": c.year,
+            "file": f"files/{c.id}/{name}",
+            "sha256": sha256(fdir / name),
+            "bytes": (fdir / name).stat().st_size,
+            "source": c.source,
+            "licence": c.licence,
+            "expect": c.expect,
         }
         if c.sibling:
             sname = Path(c.sibling).name.removeprefix("rainbow_").removeprefix("pyabf_").removeprefix("spc_")
@@ -345,12 +474,24 @@ def write(cases: list[Case], raw: Path) -> None:
             entry["sibling_sha256"] = sha256(sdir / sname)
         manifest.append(entry)
         (HERE / "observed" / f"{c.id}.json").write_text(
-            json.dumps({"hints": c.hints, "checks": c.checks}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            json.dumps({"hints": c.hints, "checks": c.checks}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
         if c.series or c.fields:
             (HERE / "reference" / f"{c.id}.json").write_text(
-                json.dumps({"fields": c.fields, "series": sorted(c.series), "sibling_fields": c.sibling_fields,
-                            "sibling_series": sorted(c.sibling_series)}, indent=2, ensure_ascii=False, default=str)
-                + "\n", encoding="utf-8")
+                json.dumps(
+                    {
+                        "fields": c.fields,
+                        "series": sorted(c.series),
+                        "sibling_fields": c.sibling_fields,
+                        "sibling_series": sorted(c.sibling_series),
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                    default=str,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
             arrays = {f"main/{k}": v for k, v in c.series.items()}
             arrays.update({f"sibling/{k}": v for k, v in c.sibling_series.items()})
             np.savez_compressed(HERE / "reference" / f"{c.id}.npz", **arrays)
