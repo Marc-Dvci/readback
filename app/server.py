@@ -9,6 +9,7 @@ batch decoding with a saved reader all work.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import os
 import tempfile
@@ -27,7 +28,7 @@ from . import photo as photo_module
 from .agent import Budget
 from .checks import Check
 from .export import safe_name, table_csv
-from .llm import LLM, Endpoint, FireworksLLM, lane_endpoints
+from .llm import LLM, NEXUS_AUTO, Endpoint, FireworksLLM, lane_endpoints
 from .runs import Registry, Run, batch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,6 +159,8 @@ MAX_PHOTO = 10 * 1024 * 1024
 async def extract_photo(photo: Annotated[UploadFile, File()]) -> dict[str, Any]:
     """Read the values a user can still see from a photo. The user confirms them before any decode."""
     ep = _endpoint()
+    if ep is not None:  # the photo has its own model: Nexus Auto unless READBACK_PHOTO_MODEL names one
+        ep = dataclasses.replace(ep, model=os.environ.get("READBACK_PHOTO_MODEL") or NEXUS_AUTO)
     if ep is None:
         raise HTTPException(503, "This server has no model key. Type the values instead.")
     mime = (photo.content_type or "").lower()

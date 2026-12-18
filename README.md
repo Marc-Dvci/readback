@@ -25,7 +25,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 | Criterion | Where it is answered |
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 209 tests, three controls that must fail |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 214 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The film](https://www.youtube.com/watch?v={{VIDEO_ID}}), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -99,7 +99,7 @@ model.
 | Product | What it does here | Why it is needed |
 |---|---|---|
 | Ultra-fast inference, through my Nexus key | The decode loop: every script, reader, thinking turn and `.ksy` turn runs on DeepSeek V4.1 Flash Ultra-fast, about 1,300 tokens per second | A decode is a chain of dependent turns (up to 150 in 3 minutes): speed turns into more write-test-fix cycles, and more files verified |
-| Nexus Auto (`auto`) | Reads the values from a photo of the printout or the old screen | One model id for a vision task; it served DeepSeek V4.1 Flash Ultra-fast in 1.4 s |
+| Nexus Auto (`auto`) | Reads the values from a photo of the printout or the old screen (`READBACK_PHOTO_MODEL`) | One model id for a vision task; it served DeepSeek V4.1 Flash Ultra-fast in 1.4 s |
 | Nexus with Claude Code | Build tasks ran through Nexus Auto, open and closed models: the web app's minimal restyle and the command line, reviewed and committed | The coding agent on the same router as the product |
 
 ## What it will not do
@@ -192,7 +192,7 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 209 tests, in random order,
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 214 tests, in random order,
 with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 

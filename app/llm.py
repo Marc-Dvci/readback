@@ -16,6 +16,8 @@ FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"
 ULTRA_FAST = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
 STANDARD = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
 NEXUS_AUTO = "auto"
+# The decode loop's default: DeepSeek V4.1 Flash on Fireworks Ultra-fast, reachable with a Nexus key.
+ULTRA_FAST = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
 CHARS_PER_TOKEN = 3.6  # for reasoning cut short, where the endpoint reports no usage
 NOTES_LIMIT = 12000
 
@@ -85,7 +87,7 @@ class Endpoint:
         key = os.environ.get("READBACK_API_KEY") or os.environ.get("FIREWORKS_API_KEY")
         if not key:
             return None
-        m = model or os.environ.get("READBACK_MODEL") or NEXUS_AUTO
+        m = model or os.environ.get("READBACK_MODEL") or ULTRA_FAST
         return Endpoint(
             api_key=key,
             model=m,
