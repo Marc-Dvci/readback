@@ -22,6 +22,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class EmptyAnswer(LLMError):
+    """The model finished with no answer text, usually after spending its tokens on reasoning."""
+
+
 @dataclass
 class Completion:
     text: str
@@ -110,6 +114,10 @@ class FireworksLLM:
         for attempt in range(self.retries):
             try:
                 return self._once(messages, on_text)
+            except EmptyAnswer:
+                if attempt + 1 < self.retries:
+                    continue
+                raise
             except LLMError:
                 raise
             except Exception as e:  # noqa: BLE001 - the SDK raises many types; retry the transient ones
@@ -167,7 +175,9 @@ class FireworksLLM:
             details = getattr(usage, "prompt_tokens_details", None)
             out.cached_tokens = int(getattr(details, "cached_tokens", 0) or 0) if details else 0
         if not out.text.strip():
-            raise LLMError("the model returned an empty answer")
+            raise EmptyAnswer(
+                f"no answer text after {out.completion_tokens} tokens ({len(out.reasoning)} of reasoning)"
+            )
         return out
 
 

@@ -41,7 +41,7 @@ def load_cases(only: list[str] | None) -> list[dict[str, Any]]:
     return cases
 
 
-def run_case(case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: str) -> dict[str, Any]:
+def run_case(case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: str, ksy: bool = True) -> dict[str, Any]:
     folder = RUNS / label / case["id"]
     folder.mkdir(parents=True, exist_ok=True)
     checks = [Check.from_dict(c) for c in case["checks"]]
@@ -57,7 +57,9 @@ def run_case(case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: st
         events.append(ev)
 
     llm = FireworksLLM(endpoint)
-    DecodeRun(case["id"], CASES / case["file"], checks, case["hints"], llm, budget, None, emit).run()
+    DecodeRun(
+        case["id"], CASES / case["file"], checks, case["hints"], llm, budget, None, emit, ksy_turns=3 if ksy else 0
+    ).run()
     with (folder / "events.jsonl").open("w", encoding="utf-8") as fh:
         for ev in events:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
@@ -155,6 +157,8 @@ def main() -> None:
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--key-env", default="READBACK_API_KEY")
     ap.add_argument("--rescore", action="store_true")
+    ap.add_argument("--effort", default=None, help="reasoning effort: low, medium or high")
+    ap.add_argument("--no-ksy", action="store_true")
     args = ap.parse_args()
     only = [c for c in args.cases.split(",") if c] or None
     cases = load_cases(only)
@@ -167,10 +171,10 @@ def main() -> None:
     key = os.environ.get(args.key_env)
     if not key:
         sys.exit(f"set {args.key_env}")
-    endpoint = Endpoint(api_key=key, model=args.model or "auto", label=args.label)
+    endpoint = Endpoint(api_key=key, model=args.model or "auto", label=args.label, reasoning_effort=args.effort)
     budget = Budget(seconds=args.budget, max_turns=args.max_turns)
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        rows = list(pool.map(lambda c: run_case(c, endpoint, budget, args.label), cases))
+        rows = list(pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy), cases))
     meta = {
         "model": endpoint.model,
         "budget_s": args.budget,

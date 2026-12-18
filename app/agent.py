@@ -18,7 +18,7 @@ from typing import Any
 
 from . import bytescan, ksy
 from .checks import Check, Printed, Report, compare, copied_values, is_number_text
-from .llm import LLM, Completion, LLMError
+from .llm import LLM, Completion, EmptyAnswer, LLMError
 from .output import ReaderOutput
 from .sandbox import RunResult, run_reader
 
@@ -390,7 +390,16 @@ class DecodeRun:
         while st.turns < self.budget.max_turns and self._time_left() > 0:
             st.turns += 1
             n = st.turns
-            comp = self._call(messages, n, "decode")
+            try:
+                comp = self._call(messages, n, "decode")
+            except EmptyAnswer as e:
+                self.emit({"type": "empty", "n": n, "message": str(e)})
+                messages[-1] = {
+                    "role": "user",
+                    "content": messages[-1]["content"] + "\n\nAnswer now with a probe or a complete reader; keep "
+                    "the reasoning short.",
+                }
+                continue
             codes, probes, problems = parse_blocks(comp.text)
             replies: list[str] = list(problems)
             for req in probes:

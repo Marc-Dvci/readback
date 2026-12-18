@@ -21,3 +21,7 @@ web/dist*/
 data/cache/
 data/runs/
 *.log
+
+# Development runs of the case set stay local; only the final evaluation is committed
+eval/runs/dev*/
+eval/results/dev*
