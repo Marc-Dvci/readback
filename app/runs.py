@@ -273,7 +273,7 @@ def load_run(folder: Path, saved: bool) -> Run:
     return run
 
 
-def batch(code: str, files: list[Path], per_file: float = 1.0) -> tuple[RunResult, float]:
+def batch(code: str, files: list[Path], per_file: float = 3.0) -> tuple[RunResult, float]:
     started = time.perf_counter()
     result = run_reader(code, files, timeout=min(300.0, 10.0 + per_file * len(files)))
     return result, time.perf_counter() - started

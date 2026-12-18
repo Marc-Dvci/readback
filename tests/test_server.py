@@ -123,7 +123,7 @@ def test_a_verified_reader_decodes_more_files_without_a_model(live: list[list[st
     assert [f["ok"] for f in res["files"]] == [True, True, False]
     assert client.get(f"/api/runs/{run_id}/files/{res['zip']}").status_code == 200
     sample = client.post(f"/api/runs/{run_id}/batch-sample").json()
-    assert sample["decoded"] == 1 and sample["files"][0]["rows"] == 9000
+    assert sample["decoded"] == 1 and sample["files"][0]["rows"] == 9000 and sample["values"] == 18000
 
 
 def test_batch_needs_a_verified_reader(live: list[list[str]], client: TestClient) -> None:

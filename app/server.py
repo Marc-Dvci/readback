@@ -265,24 +265,30 @@ async def run_batch_sample(run_id: str) -> JSONResponse:
     return JSONResponse(await asyncio.to_thread(_batch_result, run, code, [CASES_DIR / c["sibling"]]))
 
 
+MAX_ZIP_VALUES = 5_000_000  # past this, the CSVs are left to reader.py on the user's machine
+
+
 def _batch_result(run: Run, code: str, paths: list[Path]) -> dict[str, Any]:
     result, seconds = batch(code, paths)
     out_dir = run.folder / "out"
     out_dir.mkdir(exist_ok=True)
-    zip_name = f"batch-{time.strftime('%H%M%S')}.zip"
     rows: list[dict[str, Any]] = []
     outputs = result.outputs or [None] * len(paths)
     errors = result.errors or [result.error] * len(paths)
-    with zipfile.ZipFile(out_dir / zip_name, "w", zipfile.ZIP_DEFLATED) as z:
+    values = sum(len(c.num) for o in outputs if o is not None for t in o.tables for c in t.numeric_columns())
+    zip_name = f"batch-{time.strftime('%H%M%S')}.zip" if values <= MAX_ZIP_VALUES else None
+    z = zipfile.ZipFile(out_dir / zip_name, "w", zipfile.ZIP_DEFLATED) if zip_name else None
+    try:
         for p, out, err in zip(paths, outputs, errors, strict=False):
             name = p.name.split("_", 1)[1] if p.name[:4].isdigit() and "_" in p.name else p.name
             if out is None:
                 rows.append({"file": name, "ok": False, "error": (err or "no output")[-300:]})
                 continue
             stem = Path(name).stem
-            for t in out.tables:
-                z.writestr(f"{stem}.{safe_name(t.name)}.csv", table_csv(t))
-            z.writestr(f"{stem}.fields.json", json.dumps(out.fields, indent=2, ensure_ascii=False, default=str))
+            if z is not None:
+                for t in out.tables:
+                    z.writestr(f"{stem}.{safe_name(t.name)}.csv", table_csv(t))
+                z.writestr(f"{stem}.fields.json", json.dumps(out.fields, indent=2, ensure_ascii=False, default=str))
             main = max(out.tables, key=lambda t: t.rows, default=None)
             rows.append(
                 {
@@ -290,12 +296,24 @@ def _batch_result(run: Run, code: str, paths: list[Path]) -> dict[str, Any]:
                     "ok": True,
                     "tables": len(out.tables),
                     "rows": main.rows if main else 0,
+                    "values": sum(len(c.num) for t in out.tables for c in t.numeric_columns()),
                     "fields": len(out.fields),
                     "first": [f"{k} = {v}" for k, v in list(out.fields.items())[:3]],
                 }
             )
+    finally:
+        if z is not None:
+            z.close()
     ok = sum(bool(r["ok"]) for r in rows)
-    return {"files": rows, "decoded": ok, "total": len(rows), "seconds": round(seconds, 2), "zip": zip_name}
+    return {
+        "files": rows,
+        "decoded": ok,
+        "total": len(rows),
+        "seconds": round(seconds, 2),
+        "values": values,
+        "bytes": sum(p.stat().st_size for p in paths),
+        "zip": zip_name,
+    }
 
 
 # Mounted last, so /api/* wins.

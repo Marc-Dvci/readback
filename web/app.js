@@ -772,11 +772,16 @@ function showBatch(res, ok) {
   }
   const rows = res.files
     .slice(0, 60)
-    .map((f) => `<tr><td>${esc(f.file)}</td><td class="${f.ok ? "ok" : "bad"}">${f.ok ? `${fmt.format(f.rows)} rows` : "failed"}</td></tr>`)
+    .map((f) => `<tr><td>${esc(f.file)}</td><td class="${f.ok ? "ok" : "bad"}">${f.ok ? `${fmt.format(f.values ?? f.rows)} values` : "failed"}</td></tr>`)
     .join("");
-  $("batch-result").innerHTML = `<div class="batch-head"><b>${res.decoded} of ${res.total}</b> files decoded in ${res.seconds} s · no model call</div>
-    <table class="batch"><tbody>${rows}</tbody></table>
-    <p><a class="ok" href="api/runs/${state.run.id}/files/${encodeURIComponent(res.zip)}" download>${esc(res.zip)}</a> <span class="help">CSV and fields for every file</span></p>`;
+  const more = res.files.length > 60 ? `<p class="help">and ${res.files.length - 60} more</p>` : "";
+  const mb = res.bytes ? ` · ${(res.bytes / 1e6).toFixed(1)} MB` : "";
+  const zip = res.zip
+    ? `<p><a class="ok" href="api/runs/${state.run.id}/files/${encodeURIComponent(res.zip)}" download>${esc(res.zip)}</a> <span class="help">CSV and fields for every file</span></p>`
+    : `<p class="help">Too many values for one download: run reader.py on the folder to write the CSVs.</p>`;
+  $("batch-result").innerHTML = `<div class="batch-head"><b>${res.decoded} of ${res.total}</b> files decoded in ${res.seconds} s</div>
+    <p class="help">${fmt.format(res.values || 0)} values${mb} · no model call</p>
+    <table class="batch"><tbody>${rows}</tbody></table>${more}${zip}`;
 }
 
 // ---------------------------------------------------------------- helpers
