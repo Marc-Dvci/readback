@@ -85,7 +85,7 @@ def best_code(events: list[dict[str, Any]]) -> str | None:
 
 
 def score_case(case: dict[str, Any], folder: Path) -> dict[str, Any]:
-    events = [json.loads(x) for x in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines() if x]
+    events = [json.loads(x) for x in (folder / "events.jsonl").read_text(encoding="utf-8").split("\n") if x.strip()]
     verdict = next(e for e in reversed(events) if e["type"] == "verdict")
     start = next(e for e in events if e["type"] == "start")
     code = best_code(events)
@@ -177,7 +177,13 @@ def main() -> None:
     started = time.time()
     if args.rescore:
         rows = [score_case(c, RUNS / args.label / c["id"]) for c in cases if (RUNS / args.label / c["id"]).exists()]
-        prev = json.loads((RESULTS / f"{args.label}.json").read_text(encoding="utf-8"))["meta"]
+        prev_path = RESULTS / f"{args.label}.json"
+        prev = (
+            json.loads(prev_path.read_text(encoding="utf-8"))["meta"]
+            if prev_path.exists()
+            else {"model": args.model or "auto", "effort": args.effort, "think_tokens": args.think,
+                  "budget_s": args.budget, "cases": len(rows), "finished": "rescored"}
+        )
         write_results(args.label, rows, prev)
         return
     key = os.environ.get(args.key_env)

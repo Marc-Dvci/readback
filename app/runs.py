@@ -264,7 +264,7 @@ def make_outputs(run: Run, checks: list[Check]) -> Event | None:
 
 def load_run(folder: Path, saved: bool) -> Run:
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    events = [json.loads(line) for line in (folder / "events.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text(encoding="utf-8").split("\n") if line.strip()]
     run = Run(meta["id"], folder, meta, events=events, done=True, saved=saved)
     return run
 
