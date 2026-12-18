@@ -94,3 +94,12 @@ def test_a_reader_that_starts_a_few_rows_early_loses_only_those_rows() -> None:
     shifted = np.concatenate([np.zeros(8), ref[:-8]])
     out = ReaderOutput(tables=[Table("t", [Column("v", True, num=shifted)])])
     assert match_series(ref, out)[0] == 2992
+
+
+def test_a_reader_that_fails_the_value_kept_back_is_not_counted_as_verified() -> None:
+    from eval.run_eval import attempt_verified
+
+    shown_only = {"type": "attempt", "report": {"verified": True}, "held": {"count": 1, "ok": False}}
+    both = {"type": "attempt", "report": {"verified": True}, "held": {"count": 1, "ok": True}}
+    nothing_held = {"type": "attempt", "report": {"verified": True}, "held": {"count": 0, "ok": None}}
+    assert not attempt_verified(shown_only) and attempt_verified(both) and attempt_verified(nothing_held)

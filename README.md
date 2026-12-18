@@ -27,7 +27,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 | Criterion | Where it is answered |
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 214 tests, three controls that must fail |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 215 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -115,7 +115,7 @@ The case set: 9 real files in 6 old formats, each with an open-source reference 
 plus 3 controls that must end in **cannot verify** ([cases/README.md](cases/README.md)). Every run below keeps one
 of the user's values back from the model: a reader is verified only if it reproduces that value too.
 
-![Files verified within the time budget: Ultra-fast reaches 5 of 9 files by 45 seconds; standard reaches 3 of 9 by
+![Files verified within the time budget: Ultra-fast reaches 5 of 9 files by 68 seconds; standard reaches 3 of 9 by
 104 seconds; one answer with no loop verifies 2](docs/results.png)
 
 **Speed changes the outcome.** Same model weights (DeepSeek V4.1 Flash 1017), same prompts, same 3 minutes per
@@ -129,7 +129,7 @@ file ([comparison](eval/results/compare-standard-ultrafast.md)):
 | Median output speed | 245 tokens/s | 1,324 tokens/s |
 | Model turns in the budget, all files | 332 | 708 |
 | ECG record (MIT-BIH format 212) | verified in 19 s | verified in 8 s |
-| 4-channel patch-clamp recording (ABF 1.8) | verified in 104 s | verified in 16 s |
+| 4-channel patch-clamp recording (ABF 1.8) | verified in 104 s | verified in 68 s |
 | FT-IR and Raman spectra (Galactic SPC) | not verified | verified in 40 s and 43 s |
 
 **The loop is the product.** The same Ultra-fast model, given the same first view of each file and asked for one
@@ -192,7 +192,7 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 214 tests, in random order,
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 215 tests, in random order,
 with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 

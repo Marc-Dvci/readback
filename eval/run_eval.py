@@ -164,6 +164,12 @@ def best_code(events: list[dict[str, Any]]) -> str | None:
     return next((e["code"] for e in events if e["type"] == "attempt" and e["k"] == verdict["best_attempt"]), None)
 
 
+def attempt_verified(e: dict[str, Any]) -> bool:
+    """A reader that reproduced every value shown to the model and the value kept back from it."""
+    held = e.get("held") or {}
+    return bool((e.get("report") or {}).get("verified")) and (not held.get("count") or held.get("ok") is True)
+
+
 def score_case(case: dict[str, Any], folder: Path) -> dict[str, Any]:
     events = [json.loads(x) for x in (folder / "events.jsonl").read_text(encoding="utf-8").split("\n") if x.strip()]
     verdict = next(e for e in reversed(events) if e["type"] == "verdict")
@@ -185,14 +191,10 @@ def score_case(case: dict[str, Any], folder: Path) -> dict[str, Any]:
         "reason": verdict["reason"],
     }
     first_ok = next(
-        (
-            e.get("t", verdict["seconds"])
-            for e in events
-            if e["type"] == "attempt" and (e.get("report") or {}).get("verified")
-        ),
+        (e.get("t", verdict["seconds"]) for e in events if e["type"] == "attempt" and attempt_verified(e)),
         None,
     )
-    row["seconds_to_verified"] = first_ok
+    row["seconds_to_verified"] = first_ok if verdict["verified"] else None
     model_events = [e for e in events if e["type"] == "model"]
     toks = sum(e["completion_tokens"] for e in model_events)
     gen = sum(max(1e-9, e["seconds"] - e["ttft"]) for e in model_events)

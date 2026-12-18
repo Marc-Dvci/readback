@@ -15,7 +15,7 @@
 | `chemstation-dad-2006` | not verified (55 turns) | not verified (144 turns) |
 | `chemstation-adc-2018` | not verified (60 turns) | not verified (150 turns) |
 | `chemstation-fid-2019` | not verified (51 turns) | not verified (150 turns) |
-| `abf1-4ch` | verified in 104 s | verified in 16 s |
+| `abf1-4ch` | verified in 104 s | verified in 68 s |
 | `abf2-ramp` | not verified (61 turns) | not verified (133 turns) |
 | `mitbih-212` | verified in 19 s | verified in 8 s |
 | `spc-ftir` | not verified (59 turns) | verified in 40 s |
@@ -24,4 +24,4 @@
 
 Files verified within each budget (seconds: standard, ultrafast):
 
-0 s: 0/0 · 30 s: 2/3 · 60 s: 2/5 · 90 s: 2/5 · 120 s: 3/5 · 150 s: 3/5 · 180 s: 3/5
+0 s: 0/0 · 30 s: 2/2 · 60 s: 2/4 · 90 s: 2/5 · 120 s: 3/5 · 150 s: 3/5 · 180 s: 3/5
