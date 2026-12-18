@@ -28,9 +28,9 @@ def _reader_code(path: Path) -> str:
 def _write_outputs(out_dir: Path, file: Path, output: ReaderOutput) -> None:
     stem = file.stem
     for table in output.tables:
-        (out_dir / f"{stem}.{safe_name(table.name)}.csv").write_text(table_csv(table), encoding="utf-8")
+        (out_dir / f"{stem}.{safe_name(table.name)}.csv").write_text(table_csv(table), encoding="utf-8", newline="\n")
     (out_dir / f"{stem}.fields.json").write_text(
-        json.dumps(output.fields, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
+        json.dumps(output.fields, indent=2, ensure_ascii=False, default=str), encoding="utf-8", newline="\n"
     )
 
 

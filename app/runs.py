@@ -185,7 +185,9 @@ class Registry:
             "created": datetime.now(UTC).isoformat(timespec="seconds"),
             "extra": [p.name for p in extra_paths],
         }
-        (folder / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+        (folder / "meta.json").write_text(
+            json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
+        )
         run = Run(run_id, folder, meta)
         with self.lock:
             self.runs[run_id] = run
@@ -197,7 +199,7 @@ class Registry:
     def _work(
         self, run: Run, checks: list[Check], hints: list[str], llm: LLM, budget: Budget, extra_paths: list[Path]
     ) -> None:
-        log = (run.folder / "events.jsonl").open("a", encoding="utf-8")
+        log = (run.folder / "events.jsonl").open("a", encoding="utf-8", newline="\n")
 
         def emit(ev: Event) -> None:
             log.write(json.dumps(ev, ensure_ascii=False) + "\n")
@@ -234,20 +236,20 @@ def make_outputs(run: Run, checks: list[Check]) -> Event | None:
     stem = Path(run.meta["file"]).stem
     model = ", ".join(sorted((verdict.get("served_models") or {}).keys()))
     source = standalone_reader(code, run.meta["file"], report.matched, report.total, model=model)
-    (folder / "reader.py").write_text(source, encoding="utf-8")
+    (folder / "reader.py").write_text(source, encoding="utf-8", newline="\n")
     files = ["reader.py"]
     for t in out.tables:
         name = f"{stem}.{safe_name(t.name)}.csv"
-        (folder / name).write_text(table_csv(t), encoding="utf-8")
+        (folder / name).write_text(table_csv(t), encoding="utf-8", newline="\n")
         files.append(name)
     (folder / f"{stem}.fields.json").write_text(
-        json.dumps(out.fields, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
+        json.dumps(out.fields, indent=2, ensure_ascii=False, default=str), encoding="utf-8", newline="\n"
     )
     files.append(f"{stem}.fields.json")
     spec = next((e for e in reversed(run.events) if e.get("type") == "ksy" and e.get("ok")), None)
     ksy_text = str(spec["ksy"]) if spec else None
     if ksy_text:
-        (folder / f"{stem}.ksy").write_text(ksy_text, encoding="utf-8")
+        (folder / f"{stem}.ksy").write_text(ksy_text, encoding="utf-8", newline="\n")
         files.append(f"{stem}.ksy")
     (folder / "readback.zip").write_bytes(bundle(source, out, stem, report.to_json(), ksy_text))
     files.append("readback.zip")
