@@ -382,6 +382,7 @@ const handlers = {
     run.tokens = (run.tokens || 0) + ev.completion_tokens;
     run.modelSeconds = (run.modelSeconds || 0) + ev.seconds;
     run.lastTps = ev.tps;
+    if (ev.tps) (run.tpsList = run.tpsList || []).push(ev.tps);
     if (!run.verdict) statsRunning();
   },
   probe(ev, run) {
@@ -464,14 +465,15 @@ const handlers = {
     const served = Object.entries(ev.served_models || {})
       .map(([m, n]) => `${shortModel(m)} ×${n}`)
       .join(", ");
-    const avgTps = ev.model_seconds ? ev.completion_tokens / ev.model_seconds : 0;
+    const tl = (run.tpsList || []).slice().sort((a, b) => a - b);
+    const avgTps = tl.length ? tl[Math.floor(tl.length / 2)] : 0;
     stats([
       ["Values reproduced", `${ev.matched} of ${ev.total}`],
       ["Time", `${ev.seconds.toFixed(0)} s`],
       ["Readers written", ev.attempts],
       ["Model turns", ev.turns],
       ["Output tokens", fmt.format(ev.completion_tokens)],
-      ["Tokens per second", fmt.format(Math.round(avgTps))],
+      ["Median turn speed", `${fmt.format(Math.round(avgTps))} tok/s`],
       ["Served by", served || "-", true],
       ...(ev.lanes > 1 ? [["Racing attempts", ev.verified ? `${ev.lanes}, attempt ${String.fromCharCode(65 + (ev.winner_lane || 0))} verified first` : `${ev.lanes}`, true]] : []),
       ["Why", ev.reason, true],

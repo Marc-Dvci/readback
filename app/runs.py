@@ -91,12 +91,19 @@ def chart_series(out: ReaderOutput, report: Report | None) -> dict[str, Any] | N
                             break
                 break
     if table is None:
-        candidates = [t for t in out.tables if t.numeric_columns()]
+        # No point check placed the axis: chart only a table that has a steadily rising axis column.
+        from .checks import _axis_columns
+
+        candidates = [(t, _axis_columns(t)) for t in out.tables if len(t.numeric_columns()) > 1]
+        candidates = [(t, axes) for t, axes in candidates if axes]
         if not candidates:
             return None
-        table = max(candidates, key=lambda t: t.rows)
-        nums = table.numeric_columns()
-        xcol, ycol = (nums[0], nums[1]) if len(nums) > 1 else (None, nums[0])
+        table, axes = max(candidates, key=lambda ta: ta[0].rows)
+        xcol = axes[0]
+        others = [c for c in table.numeric_columns() if c is not xcol]
+        if not others:
+            return None
+        ycol = others[0]
     if ycol is None:
         nums = [c for c in table.numeric_columns() if c is not xcol]
         if not nums:
