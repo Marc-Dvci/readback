@@ -393,8 +393,11 @@ class DecodeRun:
         emit: Emit | None = None,
         clock: Callable[[], float] = time.perf_counter,
         ksy_turns: int = 3,
+        think_tokens: int = 4000,
     ) -> None:
         self.ksy_turns = ksy_turns
+        self.think_tokens = think_tokens
+        self.need_think = False
         self.seen_probes: dict[str, int] = {}
         self.seen_scripts: dict[str, int] = {}
         self.repeats = 0
@@ -493,6 +496,8 @@ class DecodeRun:
         while st.turns < self.budget.max_turns and self._time_left() > 0:
             st.turns += 1
             n = st.turns
+            if n == 2:
+                self.need_think = self.think_tokens > 0
             try:
                 comp = self._call(messages, n, "decode")
             except EmptyAnswer as e:
@@ -505,6 +510,7 @@ class DecodeRun:
                 continue
             codes, probes, problems, scripts = parse_all(comp.text)
             replies: list[str] = list(problems)
+            fresh = 0
             for script in scripts[:3]:
                 key = script.strip()
                 if key in self.seen_scripts:
@@ -512,8 +518,8 @@ class DecodeRun:
                         f"You ran this exact script in turn {self.seen_scripts[key]}; its output is above. "
                         "Change the hypothesis, or write the reader."
                     )
-                    self.repeats += 1
                     continue
+                fresh += 1
                 self.seen_scripts[key] = n
                 replies.append(self._script(script, n))
             for req in probes:
@@ -524,6 +530,7 @@ class DecodeRun:
                         "Write a reader from what you know."
                     )
                     continue
+                fresh += 1
                 self.seen_probes[key] = n
                 result = run_probe(self.data, req)
                 self.emit({"type": "probe", "n": n, "request": req, "result": result})
@@ -541,6 +548,17 @@ class DecodeRun:
                     "No block found. Send a ```script``` to test an idea, a ```probe```, or a complete ```python``` "
                     "reader."
                 )
+            if not codes and not fresh and (scripts or probes):
+                # Only repeats: keep them out of the conversation, so copies do not pile up, and think next turn.
+                messages.pop()
+                self.repeats += 1
+                self.need_think = True
+                self.emit({"type": "repeat", "n": n})
+                messages[-1] = {
+                    "role": "user",
+                    "content": messages[-1]["content"] + "\n\nYou repeated an earlier step. Take a new hypothesis.",
+                }
+                continue
             left = self._time_left()
             replies.append(f"Time left: {max(0.0, left):.0f} s.")
             messages.append({"role": "user", "content": "\n\n".join(replies)})
@@ -585,8 +603,9 @@ class DecodeRun:
             self.stall = 0
             return note
         self.stall += 1
-        if self.stall >= 5:
+        if self.stall >= 4:
             self.stall = 0
+            self.need_think = True
             note += (
                 " No progress in the last five readers. Step back: probe the bytes with decode views, and "
                 "re-check the data type, byte order, start offset, record size and scale factor."
@@ -607,7 +626,9 @@ class DecodeRun:
                 buf.clear()
                 last[0] = self.clock()
 
-        comp = self.llm.complete(self._compact(messages), on_text)
+        think = self.think_tokens if (self.need_think and phase == "decode") else 0
+        self.need_think = False
+        comp = self.llm.complete(self._compact(messages), on_text, think)
         if buf:
             self.emit({"type": "token", "n": n, "text": "".join(buf)})
         if phase == "decode":

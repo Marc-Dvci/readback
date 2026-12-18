@@ -32,6 +32,7 @@ def run(answers: list[str], path: Path = FID, case: str = "chemstation-fid-2019"
     checks, hints = case_checks(case)
     events: list[dict[str, object]] = []
     kw.setdefault("ksy_turns", 0)
+    kw.setdefault("think_tokens", 0)
     d = DecodeRun("test", path, checks, hints, ScriptedLLM(answers), emit=events.append, **kw)  # type: ignore[arg-type]
     d.run()
     return d
@@ -187,8 +188,8 @@ def test_long_conversations_are_compacted_around_the_best_reader() -> None:
 
 def test_served_models_and_tokens_are_counted() -> None:
     class Named(ScriptedLLM):
-        def complete(self, messages, on_text=None):  # type: ignore[no-untyped-def]
-            c = super().complete(messages, on_text)
+        def complete(self, messages, on_text=None, think=0):  # type: ignore[no-untyped-def]
+            c = super().complete(messages, on_text, think)
             return Completion(
                 c.text, "accounts/fireworks/models/deepseek-v4p1-flash", completion_tokens=100, ttft=0.1, seconds=0.2
             )
@@ -249,12 +250,21 @@ def test_a_failing_script_reports_its_error() -> None:
     assert not ev["ok"] and "IndexError" in ev["error"]
 
 
-def test_a_repeated_probe_is_answered_without_running_again() -> None:
-    d = run([PROBE, PROBE, fenced(FID_READER)])
+def test_a_repeated_probe_is_dropped_and_the_next_turn_thinks() -> None:
+    d = run([PROBE, PROBE, fenced(FID_READER)], think_tokens=4000)
     assert sum(e["type"] == "probe" for e in d.events) == 1
     llm = d.llm
     assert isinstance(llm, ScriptedLLM)
-    assert "You sent this probe in turn 1" in llm.calls[2][-1]["content"]
+    assert "You repeated an earlier step" in llm.calls[2][-1]["content"]
+    assert PROBE not in [m["content"] for m in llm.calls[2] if m["role"] == "assistant"][1:]
+    assert llm.thinks == [0, 4000, 4000]
+    assert d.state.verified
+
+
+def test_without_a_think_budget_no_turn_thinks() -> None:
+    d = run([PROBE, fenced(RAW_READER), fenced(FID_READER)], think_tokens=0)
+    llm = d.llm
+    assert isinstance(llm, ScriptedLLM) and llm.thinks == [0, 0, 0]
 
 
 def test_a_worse_reader_gets_the_best_reader_back() -> None:

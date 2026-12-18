@@ -41,7 +41,9 @@ def load_cases(only: list[str] | None) -> list[dict[str, Any]]:
     return cases
 
 
-def run_case(case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: str, ksy: bool = True) -> dict[str, Any]:
+def run_case(
+    case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: str, ksy: bool = True, think: int = 4000
+) -> dict[str, Any]:
     folder = RUNS / label / case["id"]
     folder.mkdir(parents=True, exist_ok=True)
     checks = [Check.from_dict(c) for c in case["checks"]]
@@ -58,7 +60,16 @@ def run_case(case: dict[str, Any], endpoint: Endpoint, budget: Budget, label: st
 
     llm = FireworksLLM(endpoint)
     DecodeRun(
-        case["id"], CASES / case["file"], checks, case["hints"], llm, budget, None, emit, ksy_turns=3 if ksy else 0
+        case["id"],
+        CASES / case["file"],
+        checks,
+        case["hints"],
+        llm,
+        budget,
+        None,
+        emit,
+        ksy_turns=3 if ksy else 0,
+        think_tokens=think,
     ).run()
     with (folder / "events.jsonl").open("w", encoding="utf-8") as fh:
         for ev in events:
@@ -159,6 +170,7 @@ def main() -> None:
     ap.add_argument("--rescore", action="store_true")
     ap.add_argument("--effort", default=None, help="reasoning effort: low, medium or high")
     ap.add_argument("--no-ksy", action="store_true")
+    ap.add_argument("--think", type=int, default=4000, help="reasoning budget, in tokens, for turns that think")
     args = ap.parse_args()
     only = [c for c in args.cases.split(",") if c] or None
     cases = load_cases(only)
@@ -174,7 +186,7 @@ def main() -> None:
     endpoint = Endpoint(api_key=key, model=args.model or "auto", label=args.label, reasoning_effort=args.effort)
     budget = Budget(seconds=args.budget, max_turns=args.max_turns)
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        rows = list(pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy), cases))
+        rows = list(pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy, args.think), cases))
     meta = {
         "model": endpoint.model,
         "budget_s": args.budget,

@@ -16,6 +16,8 @@ FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"
 ULTRA_FAST = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
 STANDARD = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
 NEXUS_AUTO = "auto"
+CHARS_PER_TOKEN = 3.6  # for reasoning cut short, where the endpoint reports no usage
+NOTES_LIMIT = 12000
 
 
 class LLMError(RuntimeError):
@@ -36,6 +38,7 @@ class Completion:
     ttft: float = 0.0
     seconds: float = 0.0
     reasoning: str = ""
+    thought_tokens: int = 0
 
     @property
     def tokens_per_second(self) -> float:
@@ -51,13 +54,16 @@ class Completion:
             "ttft": round(self.ttft, 3),
             "seconds": round(self.seconds, 3),
             "tps": round(self.tokens_per_second, 1),
+            "thought_tokens": self.thought_tokens,
         }
 
 
 class LLM(Protocol):
     name: str
 
-    def complete(self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None) -> Completion: ...
+    def complete(
+        self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None, think: int = 0
+    ) -> Completion: ...
 
 
 @dataclass
@@ -109,10 +115,15 @@ class FireworksLLM:
         self.retries = retries
         self.client = OpenAI(api_key=endpoint.api_key, base_url=endpoint.base_url, timeout=timeout, max_retries=0)
 
-    def complete(self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None) -> Completion:
+    def complete(
+        self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None, think: int = 0
+    ) -> Completion:
+        """One turn. With think > 0, the model first reasons for about that many tokens, then answers."""
         last: Exception | None = None
         for attempt in range(self.retries):
             try:
+                if think:
+                    return self._think_then_answer(messages, on_text, think)
                 return self._once(messages, on_text)
             except EmptyAnswer:
                 if attempt + 1 < self.retries:
@@ -128,25 +139,99 @@ class FireworksLLM:
                 time.sleep(min(8.0, 1.5 * 2**attempt))
         raise LLMError(_short_error(last) if last else "the model call failed")
 
-    def _once(self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None) -> Completion:
+    def _think_then_answer(
+        self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None, budget: int
+    ) -> Completion:
+        """Reason with a budget the endpoint cannot enforce: stream the reasoning, stop it at `budget` tokens, then
+        ask for the answer with reasoning off and the reasoning so far as notes. If the model answers within the
+        budget, that answer is used as is."""
+        started = time.perf_counter()
+        kwargs = self._kwargs(messages, reasoning="high", max_tokens=budget + self.endpoint.max_tokens)
+        reasoning: list[str] = []
+        text: list[str] = []
+        chars = 0
+        first: float | None = None
+        served = self.endpoint.model
+        stream = self.client.chat.completions.create(**kwargs)
+        try:
+            for chunk in stream:
+                if getattr(chunk, "model", None):
+                    served = chunk.model
+                for choice in chunk.choices or []:
+                    thought = getattr(choice.delta, "reasoning_content", None) or ""
+                    piece = getattr(choice.delta, "content", None) or ""
+                    if (thought or piece) and first is None:
+                        first = time.perf_counter() - started
+                    if thought:
+                        reasoning.append(thought)
+                        chars += len(thought)
+                    if piece:
+                        text.append(piece)
+                        if on_text:
+                            on_text(piece)
+                if not text and chars / CHARS_PER_TOKEN >= budget:
+                    break
+        finally:
+            close = getattr(stream, "close", None)
+            if close:
+                close()
+        thought_tokens = round(chars / CHARS_PER_TOKEN)
+        notes = "".join(reasoning)
+        if "".join(text).strip():
+            return Completion(
+                "".join(text),
+                served,
+                completion_tokens=thought_tokens + round(len("".join(text)) / CHARS_PER_TOKEN),
+                ttft=first or 0.0,
+                seconds=time.perf_counter() - started,
+                reasoning=notes,
+                thought_tokens=thought_tokens,
+            )
+        note = (
+            messages[-1]["content"]
+            + "\n\nYour own thinking about this turn so far (cut short):\n"
+            + notes[-NOTES_LIMIT:]
+            + "\n\nNow answer: one or two sentences, then the blocks."
+        )
+        answer = self._once(
+            [*messages[:-1], {"role": messages[-1]["role"], "content": note}], on_text, reasoning="none"
+        )
+        answer.seconds = time.perf_counter() - started
+        answer.ttft = first or answer.ttft
+        answer.reasoning = notes
+        answer.thought_tokens = thought_tokens
+        answer.completion_tokens += thought_tokens
+        return answer
+
+    def _kwargs(
+        self, messages: list[dict[str, str]], reasoning: str | None = None, max_tokens: int | None = None
+    ) -> dict[str, Any]:
         ep = self.endpoint
         kwargs: dict[str, Any] = {
             "model": ep.model,
             "messages": messages,
-            "max_tokens": ep.max_tokens,
+            "max_tokens": max_tokens or ep.max_tokens,
             "temperature": ep.temperature,
             "stream": True,
             "stream_options": {"include_usage": True},
         }
         extra = dict(ep.extra)
-        if ep.reasoning_effort:
-            extra["reasoning_effort"] = ep.reasoning_effort
+        effort = reasoning if reasoning is not None else ep.reasoning_effort
+        if effort:
+            extra["reasoning_effort"] = effort
         if extra:
             kwargs["extra_body"] = extra
+        return kwargs
+
+    def _once(
+        self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None, reasoning: str | None = None
+    ) -> Completion:
+        ep = self.endpoint
+        kwargs = self._kwargs(messages, reasoning=reasoning)
         started = time.perf_counter()
         first: float | None = None
         text: list[str] = []
-        reasoning: list[str] = []
+        thoughts: list[str] = []
         served = ep.model
         usage: Any = None
         stream: Iterator[Any] = self.client.chat.completions.create(**kwargs)
@@ -162,13 +247,13 @@ class FireworksLLM:
                 if (piece or thought) and first is None:
                     first = time.perf_counter() - started
                 if thought:
-                    reasoning.append(thought)
+                    thoughts.append(thought)
                 if piece:
                     text.append(piece)
                     if on_text:
                         on_text(piece)
         seconds = time.perf_counter() - started
-        out = Completion("".join(text), served, ttft=first or seconds, seconds=seconds, reasoning="".join(reasoning))
+        out = Completion("".join(text), served, ttft=first or seconds, seconds=seconds, reasoning="".join(thoughts))
         if usage is not None:
             out.prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
             out.completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
@@ -196,9 +281,13 @@ class ScriptedLLM:
         self.name = name
         self.tps = tps
         self.calls: list[list[dict[str, str]]] = []
+        self.thinks: list[int] = []
 
-    def complete(self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None) -> Completion:
+    def complete(
+        self, messages: list[dict[str, str]], on_text: Callable[[str], None] | None = None, think: int = 0
+    ) -> Completion:
         self.calls.append([dict(m) for m in messages])
+        self.thinks.append(think)
         if not self.answers:
             raise LLMError("no more scripted answers")
         text = self.answers.pop(0)
