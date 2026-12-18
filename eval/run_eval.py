@@ -77,6 +77,75 @@ def run_case(
     return score_case(case, folder)
 
 
+ONE_SHOT_NOTE = (
+    "\n\nThis time you get exactly one answer and no feedback: no probe or script results will come back. "
+    "Send one complete reader in a ```python block."
+)
+
+
+def run_one_shot(case: dict[str, Any], endpoint: Endpoint, label: str, think: int) -> dict[str, Any]:
+    """The baseline: the same model and the same first view of the file, one reader, no checks fed back."""
+    from app.agent import SYSTEM_PROMPT, first_message, locate_checks, parse_blocks
+
+    folder = RUNS / label / case["id"]
+    folder.mkdir(parents=True, exist_ok=True)
+    checks = [Check.from_dict(c) for c in case["checks"]]
+    path = CASES / case["file"]
+    data = path.read_bytes()
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT + ONE_SHOT_NOTE},
+        {"role": "user", "content": first_message(path.name, data, checks, case["hints"], locate_checks(data, checks))},
+    ]
+    started = time.perf_counter()
+    comp = FireworksLLM(endpoint).complete(messages, None, think)
+    codes, _, _ = parse_blocks(comp.text)
+    events: list[dict[str, Any]] = [
+        {"type": "start", "model": endpoint.label, "one_shot": True},
+        {"type": "model", "n": 1, "text": comp.text, **comp.metrics()},
+    ]
+    verified, matched = False, 0
+    if codes:
+        from app.checks import compare as compare_checks
+
+        run = run_reader(codes[-1], [path])
+        report = compare_checks(checks, run.main) if run.ok else None
+        verified = bool(report and report.verified)
+        matched = report.matched if report else 0
+        events.append(
+            {
+                "type": "attempt",
+                "n": 1,
+                "k": 1,
+                "code": codes[-1],
+                "ok": run.ok,
+                "report": report.to_json() if report else None,
+                "error": run.error,
+            }
+        )
+    seconds = time.perf_counter() - started
+    events.append(
+        {
+            "type": "verdict",
+            "verified": verified,
+            "reason": "one answer",
+            "best_attempt": 1 if codes else None,
+            "matched": matched,
+            "total": len(checks),
+            "turns": 1,
+            "attempts": 1 if codes else 0,
+            "seconds": round(seconds, 2),
+            "model_seconds": round(comp.seconds, 2),
+            "completion_tokens": comp.completion_tokens,
+            "prompt_tokens": comp.prompt_tokens,
+            "served_models": {comp.model: 1},
+        }
+    )
+    with (folder / "events.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        for ev in events:
+            fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    return score_case(case, folder)
+
+
 def best_code(events: list[dict[str, Any]]) -> str | None:
     verdict = next((e for e in reversed(events) if e["type"] == "verdict"), None)
     if not verdict or verdict.get("best_attempt") is None:
@@ -105,7 +174,12 @@ def score_case(case: dict[str, Any], folder: Path) -> dict[str, Any]:
         "reason": verdict["reason"],
     }
     first_ok = next(
-        (e["t"] for e in events if e["type"] == "attempt" and (e.get("report") or {}).get("verified")), None
+        (
+            e.get("t", verdict["seconds"])
+            for e in events
+            if e["type"] == "attempt" and (e.get("report") or {}).get("verified")
+        ),
+        None,
     )
     row["seconds_to_verified"] = first_ok
     model_events = [e for e in events if e["type"] == "model"]
@@ -113,7 +187,7 @@ def score_case(case: dict[str, Any], folder: Path) -> dict[str, Any]:
     gen = sum(max(1e-9, e["seconds"] - e["ttft"]) for e in model_events)
     row["tokens_per_second"] = round(toks / gen, 1) if gen and toks else 0.0
     if code:
-        (folder / "reader.py").write_text(code, encoding="utf-8")
+        (folder / "reader.py").write_text(code, encoding="utf-8", newline="\n")
     if code and (CASES / "reference" / f"{case['id']}.npz").exists():
         _, main, sib = load_reference(case["id"])
         files = [CASES / case["file"]] + ([CASES / case["sibling"]] if case.get("sibling") else [])
@@ -171,6 +245,7 @@ def main() -> None:
     ap.add_argument("--effort", default=None, help="reasoning effort: low, medium or high")
     ap.add_argument("--no-ksy", action="store_true")
     ap.add_argument("--think", type=int, default=4000, help="reasoning budget, in tokens, for turns that think")
+    ap.add_argument("--one-shot", action="store_true", help="baseline: one answer, no feedback")
     args = ap.parse_args()
     only = [c for c in args.cases.split(",") if c] or None
     cases = load_cases(only)
@@ -198,7 +273,12 @@ def main() -> None:
     endpoint = Endpoint(api_key=key, model=args.model or "auto", label=args.label, reasoning_effort=args.effort)
     budget = Budget(seconds=args.budget, max_turns=args.max_turns)
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        rows = list(pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy, args.think), cases))
+        if args.one_shot:
+            rows = list(pool.map(lambda c: run_one_shot(c, endpoint, args.label, args.think), cases))
+        else:
+            rows = list(
+                pool.map(lambda c: run_case(c, endpoint, budget, args.label, not args.no_ksy, args.think), cases)
+            )
     meta = {
         "model": endpoint.model,
         "budget_s": args.budget,
