@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import bytescan
+from . import bytescan, ksy
 from .checks import Check, Printed, Report, compare, copied_values, is_number_text
-from .llm import LLM, LLMError
+from .llm import LLM, Completion, LLMError
 from .output import ReaderOutput
 from .sandbox import RunResult, run_reader
 
@@ -69,6 +69,18 @@ send the complete reader, not a patch.
 """
 
 BLOCK = re.compile(r"```(python|py|probe|json)[^\n]*\n(.*?)```", re.DOTALL)
+KSY_BLOCK = re.compile(r"```(?:yaml|yml|ksy)[^\n]*\n(.*?)```", re.DOTALL)
+KSY_PROMPT = """The reader is verified: every check matched.
+
+Now describe the same layout as a Kaitai Struct spec (.ksy), so the format can be read from any language. Send it \
+in a ```yaml block. It is compiled with kaitai-struct-compiler 0.11 and run on the file.
+
+- meta: id (snake_case) and endian.
+- seq for consecutive fields from offset 0; instances with pos for values at fixed offsets.
+- Text: type str with size and encoding, or a small user type for length-prefixed text.
+- Arrays: repeat: eos, or repeat: expr with repeat-expr.
+- Describe what is stored (raw values, counts, scale factors). Do not compute time axes or physical units.
+- Cover every byte range your reader reads."""
 MAX_CONTEXT_CHARS = 140_000
 FEEDBACK_LIMIT = 9000
 
@@ -109,6 +121,7 @@ class RunState:
     started: float = 0.0
     finished: float = 0.0
     served_models: dict[str, int] = field(default_factory=dict)
+    ksy: str | None = None
 
     @property
     def seconds(self) -> float:
@@ -281,7 +294,9 @@ class DecodeRun:
         extra_files: list[Path] | None = None,
         emit: Emit | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        ksy_turns: int = 3,
     ) -> None:
+        self.ksy_turns = ksy_turns
         self.path = path
         self.data = path.read_bytes()
         self.checks = checks
@@ -358,6 +373,13 @@ class DecodeRun:
                 "served_models": st.served_models,
             }
         )
+        if st.verified and self.ksy_turns and ksy.available():
+            started = self.clock()
+            try:
+                self._ksy_phase(messages)
+            except LLMError as e:
+                self.emit({"type": "error", "message": f"model error while writing the .ksy: {e}"})
+            self.emit({"type": "ksy_done", "ok": st.ksy is not None, "seconds": round(self.clock() - started, 2)})
         return st
 
     def _time_left(self) -> float:
@@ -368,26 +390,7 @@ class DecodeRun:
         while st.turns < self.budget.max_turns and self._time_left() > 0:
             st.turns += 1
             n = st.turns
-            self.emit({"type": "turn", "n": n})
-            buf: list[str] = []
-            last_flush = [self.clock()]
-
-            def on_text(piece: str, n: int = n, buf: list[str] = buf, last: list[float] = last_flush) -> None:
-                buf.append(piece)
-                if self.clock() - last[0] > 0.08:
-                    self.emit({"type": "token", "n": n, "text": "".join(buf)})
-                    buf.clear()
-                    last[0] = self.clock()
-
-            comp = self.llm.complete(self._compact(messages), on_text)
-            if buf:
-                self.emit({"type": "token", "n": n, "text": "".join(buf)})
-            st.model_seconds += comp.seconds
-            st.completion_tokens += comp.completion_tokens
-            st.prompt_tokens += comp.prompt_tokens
-            st.served_models[comp.model] = st.served_models.get(comp.model, 0) + 1
-            self.emit({"type": "model", "n": n, **comp.metrics()})
-            messages.append({"role": "assistant", "content": comp.text})
+            comp = self._call(messages, n, "decode")
             codes, probes, problems = parse_blocks(comp.text)
             replies: list[str] = list(problems)
             for req in probes:
@@ -406,6 +409,73 @@ class DecodeRun:
             left = self._time_left()
             replies.append(f"Time left: {max(0.0, left):.0f} s.")
             messages.append({"role": "user", "content": "\n\n".join(replies)})
+
+    def _call(self, messages: list[dict[str, str]], n: int, phase: str) -> Completion:
+        """One model turn, streamed to the browser, measured, and appended to the conversation."""
+        st = self.state
+        self.emit({"type": "turn", "n": n, "phase": phase})
+        buf: list[str] = []
+        last = [self.clock()]
+
+        def on_text(piece: str) -> None:
+            buf.append(piece)
+            if self.clock() - last[0] > 0.08:
+                self.emit({"type": "token", "n": n, "text": "".join(buf)})
+                buf.clear()
+                last[0] = self.clock()
+
+        comp = self.llm.complete(self._compact(messages), on_text)
+        if buf:
+            self.emit({"type": "token", "n": n, "text": "".join(buf)})
+        if phase == "decode":
+            st.model_seconds += comp.seconds
+            st.completion_tokens += comp.completion_tokens
+            st.prompt_tokens += comp.prompt_tokens
+            st.served_models[comp.model] = st.served_models.get(comp.model, 0) + 1
+        self.emit({"type": "model", "n": n, "phase": phase, **comp.metrics()})
+        messages.append({"role": "assistant", "content": comp.text})
+        return comp
+
+    def _ksy_phase(self, messages: list[dict[str, str]]) -> None:
+        """After a verified reader: the same layout as a Kaitai Struct spec, compiled and checked."""
+        st = self.state
+        best = st.best
+        if best is None or not best.run.ok:
+            return
+        messages.append({"role": "user", "content": KSY_PROMPT})
+        for k in range(1, self.ksy_turns + 1):
+            comp = self._call(messages, st.turns + k, "ksy")
+            text = THINK.sub("", comp.text)
+            found = KSY_BLOCK.findall(text)
+            if not found:
+                messages.append({"role": "user", "content": "Send the .ksy in a ```yaml block."})
+                continue
+            spec = found[-1].strip() + "\n"
+            res = ksy.check_ksy(spec, self.path, best.run.coverage[0])
+            preview = res.run.main.to_json(max_rows=4) if res.run is not None and res.run.ok else None
+            self.emit(
+                {
+                    "type": "ksy",
+                    "n": st.turns + k,
+                    "k": k,
+                    "ksy": spec,
+                    "ok": res.ok,
+                    "stage": res.stage,
+                    "error": res.error[-1500:],
+                    "agreement": round(res.agreement, 4),
+                    "spans": res.spans[:400],
+                    "preview": preview,
+                }
+            )
+            if res.ok:
+                st.ksy = spec
+                return
+            hint = {
+                "compile": "The Kaitai compiler refused it:",
+                "parse": "The compiled parser failed on the file:",
+                "coverage": "It parses, but it misses bytes the reader reads:",
+            }[res.stage]
+            messages.append({"role": "user", "content": f"{hint}\n{res.error}\nSend the corrected .ksy."})
 
     def _attempt(self, code: str, turn: int) -> Attempt:
         st = self.state

@@ -3,6 +3,11 @@
 #   docker compose up demo   no keys                          http://localhost:8080
 #   docker compose up app    live decodes, key from .env       http://localhost:8787
 
+FROM node:22-bookworm-slim AS ksc
+WORKDIR /ksc
+COPY tools/ksc/package.json tools/ksc/package-lock.json tools/ksc/compile.mjs ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
 FROM python:3.12-slim-bookworm AS app
 ENV PYTHONUNBUFFERED=1 \
     APP_WEB_DIR=/app/web \
@@ -16,6 +21,9 @@ COPY cases/manifest.json cases/manifest.json
 COPY cases/observed/ cases/observed/
 COPY cases/files/ cases/files/
 COPY runs/ runs/
+# The Kaitai Struct compiler (JavaScript) checks the .ksy the agent writes.
+COPY --from=ksc /usr/local/bin/node /usr/local/bin/node
+COPY --from=ksc /ksc tools/ksc
 RUN useradd --create-home appuser && mkdir -p /app/data/runs && chown -R appuser /app/data
 USER appuser
 EXPOSE 8787

@@ -31,6 +31,7 @@ def case_checks(case_id: str) -> tuple[list[Check], list[str]]:
 def run(answers: list[str], path: Path = FID, case: str = "chemstation-fid-2019", **kw: object) -> DecodeRun:
     checks, hints = case_checks(case)
     events: list[dict[str, object]] = []
+    kw.setdefault("ksy_turns", 0)
     d = DecodeRun("test", path, checks, hints, ScriptedLLM(answers), emit=events.append, **kw)  # type: ignore[arg-type]
     d.run()
     return d
@@ -193,7 +194,7 @@ def test_served_models_and_tokens_are_counted() -> None:
             )
 
     checks, hints = case_checks("chemstation-fid-2019")
-    d = DecodeRun("t", FID, checks, hints, Named([fenced(FID_READER)]))
+    d = DecodeRun("t", FID, checks, hints, Named([fenced(FID_READER)]), ksy_turns=0)
     st = d.run()
     assert st.served_models == {"accounts/fireworks/models/deepseek-v4p1-flash": 1}
     assert st.completion_tokens == 100
@@ -204,3 +205,23 @@ def test_served_models_and_tokens_are_counted() -> None:
 def test_scripted_llm_raises_when_it_runs_out() -> None:
     with pytest.raises(LLMError):
         ScriptedLLM([]).complete([{"role": "user", "content": "x"}])
+
+
+KSY = (ROOT / "tests" / "fid.ksy").read_text(encoding="utf-8")
+
+
+def test_after_a_verified_reader_the_ksy_is_compiled_and_checked() -> None:
+    broken = "meta:\n  id: x\nseq:\n  - id: a\n    type: u9\n"
+    d = run([fenced(FID_READER), f"```yaml\n{broken}```", f"Fixed.\n```yaml\n{KSY}```"], ksy_turns=3)
+    ksy_events = [e for e in d.events if e["type"] == "ksy"]
+    assert [e["stage"] for e in ksy_events] == ["compile", "checked"]
+    assert ksy_events[1]["agreement"] == 1.0
+    assert any(s[2] == "method.text" for s in ksy_events[1]["spans"])
+    assert d.state.ksy == KSY
+    assert kinds(d)[-1] == "ksy_done"
+
+
+def test_the_ksy_step_does_not_count_against_the_decode() -> None:
+    d = run([fenced(FID_READER), "no spec", f"```yaml\n{KSY}```"], ksy_turns=3)
+    verdict = next(e for e in d.events if e["type"] == "verdict")
+    assert verdict["turns"] == 1 and d.state.ksy == KSY

@@ -1,0 +1,10 @@
+{
+  "name": "readback-ksc",
+  "private": true,
+  "description": "Compiles a Kaitai Struct .ksy to a Python parser, so Readback can check the .ksy it writes.",
+  "type": "module",
+  "dependencies": {
+    "js-yaml": "4.1.0",
+    "kaitai-struct-compiler": "0.11.0"
+  }
+}

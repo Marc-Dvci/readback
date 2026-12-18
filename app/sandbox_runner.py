@@ -92,6 +92,7 @@ MAX_TEXT_CELLS = 2_000_000
 MAX_FIELDS = 5000
 
 _armed = [False]
+_allowed = [ALLOWED]
 
 
 def _audit(event: str, args: tuple[object, ...]) -> None:
@@ -169,7 +170,7 @@ _real_import = builtins.__import__
 
 def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):  # type: ignore[no-untyped-def]
     top = name.split(".")[0]
-    if level != 0 or top not in ALLOWED:
+    if level != 0 or top not in _allowed[0]:
         raise ImportError(f"module {name!r} is not available to readers (standard library parsing modules only)")
     if top == "struct":
         return _StructModule
@@ -353,7 +354,7 @@ CODECS = (
 
 def _preload() -> None:
     """Import every allowed module and codec now: once the hook is armed, loading a module from disk is refused."""
-    for name in sorted(ALLOWED):
+    for name in sorted(_allowed[0]):
         try:
             _real_import(name)
         except ImportError:  # pragma: no cover - every allowed module ships with CPython
@@ -380,7 +381,9 @@ def _open_write(path: str) -> int:
 
 def main() -> int:
     """Exit 0 when the code loaded; each file then has out<i>.bin or err<i>.txt. Exit 1 when the code itself failed."""
-    reader_path, out_dir, *files = sys.argv[1:]
+    allow_arg, reader_path, out_dir, *files = sys.argv[1:]
+    extra = {m for m in allow_arg.removeprefix("--allow=").split(",") if m}
+    _allowed[0] = ALLOWED | extra
     with open(reader_path, encoding="utf-8") as fh:
         code = fh.read()
     datas = []

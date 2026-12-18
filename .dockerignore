@@ -6,6 +6,9 @@
 !cases/observed/
 !cases/files/
 !runs/
+!tools/ksc/package.json
+!tools/ksc/package-lock.json
+!tools/ksc/compile.mjs
 !requirements.txt
 
 **/__pycache__

@@ -77,8 +77,12 @@ class RunResult:
         return out
 
 
-def check_code(code: str) -> str | None:
-    """Static check before running: it must parse, define read(), and import only allowed modules."""
+def check_code(code: str, extra_modules: tuple[str, ...] = (), strict: bool = True) -> str | None:
+    """Static check before running: it must parse, define read(), and import only allowed modules.
+
+    strict=False keeps the import allowlist but allows dunder names, for parsers a compiler generated.
+    """
+    allowed = ALLOWED_IMPORTS | set(extra_modules)
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
@@ -88,16 +92,19 @@ def check_code(code: str) -> str | None:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 top = alias.name.split(".")[0]
-                if top not in ALLOWED_IMPORTS:
+                if top not in allowed:
                     return f"import of {alias.name!r} is not allowed: use only {', '.join(sorted(ALLOWED_IMPORTS))}"
         elif isinstance(node, ast.ImportFrom):
             top = (node.module or "").split(".")[0]
-            if node.level or top not in ALLOWED_IMPORTS:
+            if node.level or top not in allowed:
                 return f"import from {node.module!r} is not allowed: use only the standard library parsing modules"
-        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+        elif strict and isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
             return f"{node.id}() is not available to readers: the file's bytes arrive as the argument of read()"
         elif (
-            isinstance(node, ast.Attribute) and node.attr.startswith("__") and node.attr not in {"__init__", "__name__"}
+            strict
+            and isinstance(node, ast.Attribute)
+            and node.attr.startswith("__")
+            and node.attr not in {"__init__", "__name__"}
         ):
             return f"attribute {node.attr!r} is not allowed in readers"
         elif isinstance(node, ast.FunctionDef) and node.name == "read" and node.col_offset == 0:
@@ -107,9 +114,11 @@ def check_code(code: str) -> str | None:
     return None
 
 
-def run_reader(code: str, files: list[Path], timeout: float = 20.0) -> RunResult:
-    """Run `read()` on each file in a child interpreter. Every file must decode for the run to count as ok."""
-    problem = check_code(code)
+def run_reader(
+    code: str, files: list[Path], timeout: float = 20.0, extra_modules: tuple[str, ...] = (), strict: bool = True
+) -> RunResult:
+    """Run `read()` on each file in a child interpreter. ok means the first file decoded."""
+    problem = check_code(code, extra_modules, strict)
     if problem:
         return RunResult(ok=False, error=problem)
     started = time.perf_counter()
@@ -119,7 +128,16 @@ def run_reader(code: str, files: list[Path], timeout: float = 20.0) -> RunResult
         reader.write_text(code, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k in {"SYSTEMROOT", "PATH", "TEMP", "TMP"}}
         env["PYTHONHASHSEED"] = "0"
-        cmd = [sys.executable, "-I", "-X", "utf8", str(RUNNER), str(reader), str(tmpdir)]
+        cmd = [
+            sys.executable,
+            "-I",
+            "-X",
+            "utf8",
+            str(RUNNER),
+            f"--allow={','.join(extra_modules)}",
+            str(reader),
+            str(tmpdir),
+        ]
         cmd += [str(Path(f).resolve()) for f in files]
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         try:

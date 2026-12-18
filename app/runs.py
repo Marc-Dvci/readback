@@ -244,7 +244,12 @@ def make_outputs(run: Run, checks: list[Check]) -> Event | None:
         json.dumps(out.fields, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
     )
     files.append(f"{stem}.fields.json")
-    (folder / "readback.zip").write_bytes(bundle(source, out, stem, report.to_json()))
+    spec = next((e for e in reversed(run.events) if e.get("type") == "ksy" and e.get("ok")), None)
+    ksy_text = str(spec["ksy"]) if spec else None
+    if ksy_text:
+        (folder / f"{stem}.ksy").write_text(ksy_text, encoding="utf-8")
+        files.append(f"{stem}.ksy")
+    (folder / "readback.zip").write_bytes(bundle(source, out, stem, report.to_json(), ksy_text))
     files.append("readback.zip")
     return {
         "type": "outputs",

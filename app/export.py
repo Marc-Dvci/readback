@@ -106,11 +106,15 @@ def table_csv(table: Table) -> str:
     return buf.getvalue()
 
 
-def bundle(reader_source: str, out: ReaderOutput, stem: str, report: dict[str, object]) -> bytes:
-    """A zip with the reader, each table as CSV, the fields as JSON and the check report."""
+def bundle(
+    reader_source: str, out: ReaderOutput, stem: str, report: dict[str, object], ksy: str | None = None
+) -> bytes:
+    """A zip with the reader, the .ksy when there is one, each table as CSV, the fields and the check report."""
     mem = io.BytesIO()
     with zipfile.ZipFile(mem, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("reader.py", reader_source)
+        if ksy:
+            z.writestr(f"{stem}.ksy", ksy)
         z.writestr(f"{stem}.fields.json", json.dumps(out.fields, indent=2, ensure_ascii=False, default=str))
         for t in out.tables:
             z.writestr(f"{stem}.{safe_name(t.name)}.csv", table_csv(t))

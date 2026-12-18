@@ -80,16 +80,18 @@ def test_bad_checks_are_refused(live: list[list[str]], client: TestClient, check
 
 
 def test_a_decode_streams_its_events_and_leaves_files(live: list[list[str]], client: TestClient) -> None:
-    live.append([fenced(RAW_READER), fenced(FID_READER)])
+    ksy = (Path(__file__).parent / "fid.ksy").read_text(encoding="utf-8")
+    live.append([fenced(RAW_READER), fenced(FID_READER), f"```yaml\n{ksy}```"])
     run_id = start(client, case_id="chemstation-fid-2019", budget="60")
     evs = events(client, run_id)
+    assert next(e for e in evs if e["type"] == "ksy")["ok"] is True
     types = [e["type"] for e in evs]
     assert types[:2] == ["start", "scan"] and "attempt" in types
     verdict = next(e for e in evs if e["type"] == "verdict")
     assert verdict["verified"] is True and verdict["matched"] == 5
     outputs = evs[-1]
     assert outputs["type"] == "outputs" and outputs["chart"]["rows"] == 10197
-    assert "reader.py" in outputs["files"]
+    assert {"reader.py", "yellow.D_FID1A.ksy"} <= set(outputs["files"])
     reader = client.get(f"/api/runs/{run_id}/files/reader.py").text
     assert "def read(data)" in reader and "_readback_main" in reader
     state = client.get(f"/api/runs/{run_id}").json()

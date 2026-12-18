@@ -331,7 +331,8 @@ const handlers = {
   turn(ev, run) {
     const div = document.createElement("div");
     div.className = "turn live";
-    div.innerHTML = `<div class="turn-head"><span><b>Turn ${ev.n}</b> <span class="who">writing…</span></span><span class="speed"></span></div><pre class="stream"></pre>`;
+    const title = ev.phase === "ksy" ? "Kaitai spec" : `Turn ${ev.n}`;
+    div.innerHTML = `<div class="turn-head"><span><b>${title}</b> <span class="who">writing…</span></span><span class="speed"></span></div><pre class="stream"></pre>`;
     $("log").prepend(div);
     run.turns[ev.n] = div;
     setVerdict("running", `Turn ${ev.n}`, null);
@@ -386,6 +387,25 @@ const handlers = {
     }
     run.attempts = ev.k;
   },
+  ksy(ev, run) {
+    const div = run.turns[ev.n];
+    const line = document.createElement("div");
+    line.className = "attempt-line";
+    if (ev.ok) {
+      line.innerHTML = `<span class="ok">.ksy ${ev.k}: compiled · parsed the whole file · describes ${Math.round(ev.agreement * 100)} % of the bytes the reader reads</span>`;
+      const h = run.hex;
+      if (h) {
+        for (const [a, b, label] of ev.spans) markHex(a, Math.min(b, a + h.bpc * 2), "label", `.ksy: ${label}`);
+      }
+    } else {
+      const what = { compile: "the Kaitai compiler refused it", parse: "the compiled parser failed on the file", coverage: "it misses bytes the reader reads" }[ev.stage];
+      line.innerHTML = `<span class="bad">.ksy ${ev.k}: ${what}</span><span class="err">${esc((ev.error || "").split("\n").slice(0, 3).join("\n"))}</span>`;
+    }
+    if (div) {
+      div.append(line);
+      div.classList.remove("live");
+    }
+  },
   verdict(ev, run) {
     run.done = true;
     stopTimer();
@@ -413,7 +433,14 @@ const handlers = {
     ul.innerHTML = "";
     for (const f of ev.files) {
       const li = document.createElement("li");
-      const sub = f === "reader.py" ? "standard-library Python, runs on any file of this format" : f.endsWith(".zip") ? "everything in one file" : "";
+      const sub =
+        f === "reader.py"
+          ? "standard-library Python, runs on any file of this format"
+          : f.endsWith(".ksy")
+            ? "Kaitai Struct spec: compiles to a parser in a dozen languages"
+            : f.endsWith(".zip")
+              ? "everything in one file"
+              : "";
       li.innerHTML = `<a href="api/runs/${run.id}/files/${encodeURIComponent(f)}" download>${esc(f)}</a>${sub ? `<span class="sub">${sub}</span>` : ""}`;
       ul.append(li);
     }

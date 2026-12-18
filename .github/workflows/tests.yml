@@ -18,7 +18,13 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements*.txt
-      - run: pip install -r requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Python and the Kaitai Struct compiler
+        run: |
+          pip install -r requirements-dev.txt
+          npm ci --prefix tools/ksc --no-audit --no-fund
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
