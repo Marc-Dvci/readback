@@ -41,7 +41,7 @@ jobs:
           {
             echo "### Tests"
             echo
-            grep -E "passed|failed" pytest.log | tail -n 1
+            grep -E "passed|failed" pytest.log 2>/dev/null | tail -n 1 || true
             echo "Random order: replay it with \`python -m pytest --randomly-seed=$GITHUB_RUN_ID\`."
             echo
             echo "| Kind | Tests |"

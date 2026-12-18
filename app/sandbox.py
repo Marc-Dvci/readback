@@ -139,7 +139,7 @@ def run_reader(
             str(tmpdir),
         ]
         cmd += [str(Path(f).resolve()) for f in files]
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, timeout=timeout, env=env, cwd=tmpdir, creationflags=flags, check=False
