@@ -56,7 +56,7 @@ class Run:
 
     @property
     def input_path(self) -> Path:
-        return self.folder / "input" / self.meta["file"]
+        return self.folder / "input" / str(self.meta["file"])
 
     @property
     def verdict(self) -> Event | None:

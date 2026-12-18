@@ -1,0 +1,199 @@
+"""The rules that decide a verdict: every check kind, its precision, and the structure checks."""
+
+import numpy as np
+import pytest
+
+from app.checks import Check, Printed, compare, copied_values, match, parse_date
+from app.output import Column, ReaderOutput, Table
+
+
+def signal(x: list[float], y: list[float], name: str = "signal") -> Table:
+    return Table(name, [Column("time", True, num=np.array(x, float)), Column("value", True, num=np.array(y, float))])
+
+
+def out(*tables: Table, **fields: object) -> ReaderOutput:
+    return ReaderOutput(fields=dict(fields), tables=list(tables))  # type: ignore[arg-type]
+
+
+# --- printed precision ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "inside", "outside"),
+    [
+        ("820.383", 820.3834, 820.3840),
+        ("254", 254.4, 254.6),
+        ("-0.3950", -0.39504, -0.39506),
+        ("1,284.6", 1284.64, 1284.66),
+    ],
+)
+def test_a_printed_number_matches_within_half_its_last_digit(text: str, inside: float, outside: float) -> None:
+    p = Printed.parse(text)
+    assert p.matches(inside)
+    assert not p.matches(outside)
+
+
+@pytest.mark.parametrize("text", ["abc", "", "nan", "inf"])
+def test_a_printed_number_must_be_a_finite_number(text: str) -> None:
+    with pytest.raises(ValueError):
+        Printed.parse(text)
+
+
+# --- building checks -----------------------------------------------------------------------------------------------
+
+
+def test_check_from_dict_round_trips() -> None:
+    d = {"kind": "point", "x": "1.5", "y": "2.25", "note": "cursor"}
+    assert Check.from_dict(d).to_dict() == d
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"kind": "colour", "value": "red"},
+        {"kind": "point", "x": "a", "y": "1"},
+        {"kind": "row", "values": ["only one"]},
+        {"kind": "count", "value": "3.5"},
+        {"kind": "number", "value": ""},
+    ],
+)
+def test_malformed_checks_are_refused(bad: dict[str, object]) -> None:
+    with pytest.raises((ValueError, KeyError)):
+        Check.from_dict(bad)
+
+
+# --- matchers ------------------------------------------------------------------------------------------------------
+
+
+def test_text_matches_a_field_ignoring_case_and_spacing() -> None:
+    r = match(Check("text", value="DD-ALK6B.M"), out(method="  dd-alk6b.m  "))
+    assert r.matched and "method" in r.where
+
+
+def test_text_matches_a_string_cell_or_a_column_name() -> None:
+    t = Table("t", [Column("SOVEREIGNT", False, text=["Fiji", "Bhutan"])])
+    assert match(Check("text", value="Bhutan"), out(t)).matched
+    assert match(Check("text", value="sovereignt"), out(t)).matched
+
+
+def test_text_matches_the_same_date_written_another_way() -> None:
+    r = match(Check("text", value="17-Jun-06, 15:40:38"), out(acquired="2006-06-17T15:40:38"))
+    assert r.matched
+
+
+def test_text_that_is_absent_is_not_matched_and_lists_what_was_decoded() -> None:
+    r = match(Check("text", value="Mustang"), out(method="DD-ALK6B.M"))
+    assert not r.matched and "DD-ALK6B.M" in r.hint
+
+
+def test_number_matches_a_numeric_field_or_a_number_inside_text() -> None:
+    assert match(Check("number", value="254"), out(wavelength=254.0)).matched
+    assert match(Check("number", value="254"), out(signal="DAD A, Sig=254,10")).matched
+
+
+def test_a_wrong_number_reports_the_closest_and_the_ratio() -> None:
+    r = match(Check("number", value="20000"), out(rate=10000))
+    assert not r.matched and "ratio 2" in r.hint
+
+
+def test_a_point_needs_both_values_in_one_row() -> None:
+    t = signal([0.0, 0.1, 0.2], [5.0, 6.0, 7.0])
+    assert match(Check("point", x="0.1", y="6.0"), out(t)).matched
+    assert not match(Check("point", x="0.1", y="7.0"), out(t)).matched
+
+
+def test_a_point_with_the_right_x_reports_the_ratio_to_the_decoded_y() -> None:
+    t = signal([0.0, 0.1], [5.0, 3.0])
+    r = match(Check("point", x="0.1", y="6.0"), out(t))
+    assert not r.matched and "expected / decoded = 2" in r.hint
+
+
+def test_a_point_with_the_right_y_on_the_wrong_axis_says_so() -> None:
+    t = signal([0.0, 1.0, 2.0], [5.0, 6.0, 7.0])
+    r = match(Check("point", x="0.1", y="6.0"), out(t))
+    assert not r.matched and "check the axis" in r.hint
+
+
+def test_a_row_matches_text_and_numbers_together() -> None:
+    t = Table(
+        "countries",
+        [
+            Column("name", False, text=["Fiji", "Bhutan"]),
+            Column("continent", False, text=["Oceania", "Asia"]),
+            Column("pop", True, num=np.array([889953.0, 763092.0])),
+        ],
+    )
+    assert match(Check("row", values=("Bhutan", "Asia", "763092")), out(t)).matched
+    r = match(Check("row", values=("Bhutan", "Oceania", "763092")), out(t))
+    assert not r.matched and "never all in one row" in r.hint
+
+
+def test_count_matches_a_table_with_that_many_rows() -> None:
+    t = signal([0, 1, 2], [0, 0, 0])
+    assert match(Check("count", value="3"), out(t)).matched
+    assert not match(Check("count", value="4"), out(t)).matched
+
+
+# --- the verdict ---------------------------------------------------------------------------------------------------
+
+
+def test_verified_needs_every_check_and_no_structure_problem() -> None:
+    t = signal([0.0, 0.1, 0.2, 0.3], [5.0, 6.0, 7.0, 8.0])
+    report = compare([Check("point", x="0.1", y="6.0"), Check("point", x="0.3", y="8.0")], out(t))
+    assert report.verified and report.matched == 2
+
+
+def test_an_empty_output_is_never_verified() -> None:
+    report = compare([Check("count", value="0")], ReaderOutput())
+    assert not report.verified
+    assert "no fields and no table rows" in report.issues[0]
+
+
+def test_an_axis_that_jumps_around_is_a_structure_problem() -> None:
+    t = signal([0.0, 5.0, 0.1, 9.0, 0.2, 7.0], [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    report = compare([Check("point", x="0.1", y="3.0")], out(t))
+    assert report.matched == 1 and not report.verified
+    assert "does not rise or fall steadily" in report.issues[0]
+
+
+def test_an_axis_that_restarts_each_sweep_is_accepted() -> None:
+    x = [i / 10 for i in range(20)] * 3
+    t = signal(x, list(range(60)))
+    assert compare([Check("point", x="0.2", y="22")], out(t)).verified
+
+
+def test_a_column_of_mostly_missing_numbers_is_a_structure_problem() -> None:
+    y = [np.nan] * 10 + [1.0]
+    report = compare([Check("count", value="11")], out(signal(list(range(11)), y)))
+    assert any("not finite" in i for i in report.issues)
+
+
+def test_report_text_lists_every_check() -> None:
+    report = compare([Check("number", value="7")], out(n=7))
+    text = report.to_text()
+    assert "Checks matched: 1 of 1" in text and "MATCHED: number '7'" in text
+
+
+# --- values written into the code ----------------------------------------------------------------------------------
+
+
+def test_check_values_written_into_the_code_are_found() -> None:
+    checks = [Check("point", x="6.049", y="820.383"), Check("text", value="DD-ALK6B.M")]
+    code = "def read(d):\n    return {'fields': {'m': 'DD-ALK6B.M'}, 'tables': {'t': [[6.049, 820.383]]}}"
+    assert set(copied_values(code, checks)) == {"6.049", "820.383", "DD-ALK6B.M"}
+
+
+def test_common_constants_in_the_code_are_not_counted_as_copies() -> None:
+    checks = [Check("number", value="256"), Check("count", value="10"), Check("number", value="20000")]
+    code = "def read(d):\n    n = 256 + 10\n    return {'x': 20000}"
+    assert copied_values(code, checks) == ["20000"]
+
+
+def test_code_that_does_not_parse_has_no_copies() -> None:
+    assert copied_values("def read(:", [Check("number", value="1234")]) == []
+
+
+@pytest.mark.parametrize("text", ["17-Jun-06, 15:40:38", "2006-06-17T15:40:38", "17 Jun 2006"])
+def test_dates_in_the_usual_instrument_formats_parse(text: str) -> None:
+    d = parse_date(text)
+    assert d is not None and (d.year, d.month, d.day) == (2006, 6, 17)

@@ -36,8 +36,10 @@ class Hit:
 
 def hexdump(data: bytes, offset: int = 0, length: int = 256, width: int = 16) -> str:
     """Classic hex dump: offset, hex bytes, printable ASCII."""
-    offset = max(0, min(offset, len(data)))
-    end = min(len(data), offset + max(0, length))
+    if offset >= len(data) or length <= 0:
+        return ""
+    offset = max(0, offset)
+    end = min(len(data), offset + length)
     lines = []
     for row in range(offset - offset % width, end, width):
         chunk = data[max(row, offset) : min(row + width, end)]
@@ -78,7 +80,7 @@ def locate_text(data: bytes, text: str, limit: int = 8) -> list[Hit]:
             continue
         pattern = re.compile(re.escape(needle), re.IGNORECASE) if enc == "latin-1" else re.compile(re.escape(needle))
         for m in pattern.finditer(data):
-            hits.append(Hit(m.start(), "ascii" if enc == "latin-1" else enc, text))
+            hits.append(Hit(m.start(), {"latin-1": "ascii", "utf-16le": "utf16le", "utf-16be": "utf16be"}[enc], text))
             if len(hits) >= limit:
                 return hits
     return hits

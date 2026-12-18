@@ -370,7 +370,8 @@ def _format_error(e: BaseException) -> str:
     """The error as the agent should see it: only the reader's own lines, then the exception."""
     frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == "reader.py"]
     lines = [f"  reader.py line {f.lineno}, in {f.name}: {(f.line or '').strip()}" for f in frames[-6:]]
-    return "\n".join([*lines, f"{type(e).__name__}: {e}"])[-6000:]
+    kind = type(e).__name__ if type(e).__module__ == "builtins" else f"{type(e).__module__}.{type(e).__name__}"
+    return "\n".join([*lines, f"{kind}: {e}"])[-6000:]
 
 
 def _open_write(path: str) -> int:

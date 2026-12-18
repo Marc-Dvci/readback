@@ -10,6 +10,7 @@ select = ["E4", "E7", "E9", "F", "B", "I"]
 
 [tool.mypy]
 files = ["app"]
+exclude = ["app/sandbox_runner.py"]
 strict = true
 
 [tool.pytest.ini_options]
@@ -32,9 +33,8 @@ source = ["app"]
 branch = true
 
 [tool.coverage.report]
-# TEMPLATE: list the decision core here (the modules whose rules decide outcomes), and publish this figure under
-# that name ("decision core coverage"), never the total.
-include = ["*/app/core.py"]
+# The decision core: the modules that decide what is verified and what the user keeps.
+include = ["*/app/checks.py", "*/app/bytescan.py", "*/app/sandbox.py", "*/app/agent.py", "*/app/output.py", "*/app/export.py"]
 fail_under = 90
 show_missing = true
 

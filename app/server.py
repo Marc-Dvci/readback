@@ -48,7 +48,7 @@ def _cases() -> list[dict[str, Any]]:
     path = CASES_DIR / "manifest.json"
     if not path.exists():
         return []
-    cases = json.loads(path.read_text(encoding="utf-8"))
+    cases: list[dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
     for c in cases:
         obs = json.loads((CASES_DIR / "observed" / f"{c['id']}.json").read_text(encoding="utf-8"))
         c["checks"], c["hints"] = obs["checks"], obs["hints"]
