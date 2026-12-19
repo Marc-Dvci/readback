@@ -420,3 +420,170 @@ def _packed12_guesses(buf: np.ndarray, start: int, max_values: int) -> list[Type
                 first = tuple(float(x) for pair in zip(v1[:3], v2[:3], strict=True) for x in pair)
                 out.append(TypeGuess(name, start + align, 3, rough, first))
     return out
+
+
+@dataclass(frozen=True)
+class DeltaLayout:
+    """Samples stored as 16-bit steps from the previous sample, as instrument formats often keep them."""
+
+    offset: int
+    order: str  # ">" or "<"
+    tag: int | None  # segment marker byte, when steps come in [tag, count] segments
+    values: int
+    segments: int
+    escapes: int
+    end: int
+    first: tuple[float, ...]
+
+    def describe(self) -> str:
+        order = "big-endian" if self.order == ">" else "little-endian"
+        esc = "80 00" if self.order == ">" else "00 80"
+        how = (
+            f"segments of [0x{self.tag:02x}, count byte] each followed by count {order} int16 steps"
+            if self.tag is not None
+            else f"{order} int16 steps with no segment headers"
+        )
+        first = ", ".join(f"{v:.6g}" for v in self.first)
+        return (
+            f"  delta-coded from 0x{self.offset:x}: {how}; each step adds to the previous value, and the step -32768 "
+            f"(bytes {esc}) means the next 4 bytes are a {order} int32 holding the value itself. "
+            f"{self.values} values"
+            + (f" in {self.segments} segments" if self.tag is not None else "")
+            + f", {self.escapes} absolute value{'' if self.escapes == 1 else 's'}, ending at 0x{self.end:x}; first values {first}"
+        )
+
+
+def _delta_walk(
+    data: bytes, pos: int, end: int, order: str, tag: int | None, max_values: int, limit: int | None = None
+) -> DeltaLayout | None:
+    """Walk a step stream from `pos`. It may run past the region's `end` (entropy regions split real streams) up to
+    `limit`, but must cover most of the region."""
+    import struct
+
+    region_end, end = end, len(data) if limit is None else limit
+
+    h = struct.Struct(order + "h")
+    i4 = struct.Struct(order + "i")
+    start, acc = pos, 0
+    out: list[int] = []
+    segments = escapes = 0
+    jumps: list[int] = []
+    first_bytes: list[int] = []
+
+    def step(p: int) -> int:
+        nonlocal acc, escapes
+        d = h.unpack_from(data, p)[0]
+        first_bytes.append(data[p])
+        if d == -32768:
+            if p + 6 > end:
+                return -1
+            new = i4.unpack_from(data, p + 2)[0]
+            if out:
+                jumps.append(abs(new - acc))
+            acc = new
+            escapes += 1
+            p += 6
+        else:
+            acc += d
+            p += 2
+        out.append(acc)
+        return p
+
+    if tag is not None:
+        while pos + 2 <= end and data[pos] == tag and len(out) < max_values:
+            count = data[pos + 1]
+            if count == 0:
+                break
+            p = pos + 2
+            for _ in range(count):
+                if p + 2 > end:
+                    return None
+                p = step(p)
+                if p < 0:
+                    return None
+            pos = p
+            segments += 1
+        if segments < 3 or len(out) < 32:
+            return None
+        if first_bytes.count(tag) > 0.3 * len(first_bytes):
+            return None  # the "marker" is just the high byte every sample shares: plain 16-bit samples
+    else:
+        if h.unpack_from(data, pos)[0] != -32768:
+            return None  # an unsegmented stream is only trusted when it opens on an absolute value
+        while pos + 2 <= end and len(out) < max_values:
+            p = step(pos)
+            if p < 0:
+                break
+            pos = p
+        if len(out) < 32:
+            return None
+    # The walk must cover most of the region, or leave only padding in it.
+    rest = data[pos:region_end]
+    if rest.strip(b"\x00") and (min(pos, region_end) - start) < 0.8 * (region_end - start):
+        return None
+    vals = np.array(out, dtype=np.float64)
+    steps = np.abs(np.diff(vals))
+    if len(steps) and float(np.mean(steps < 4096)) < (0.6 if tag is not None else 0.85):
+        return None  # recorded signals change by small steps; bytes of other data read as steps do not
+    spread = float(vals.max() - vals.min()) or 1.0
+    if jumps and max(jumps) > 0.5 * spread and tag is None:
+        return None  # absolute values that jump far from the running sum: not a step stream
+    return DeltaLayout(start, order, tag, len(out), segments, escapes, pos, tuple(float(v) for v in out[:6]))
+
+
+def delta_layouts(
+    data: bytes, start: int, end: int, search: int = 16, max_values: int = 2_000_000
+) -> list[DeltaLayout]:
+    """Look for 16-bit delta coding (with or without [tag, count] segments) near the start of a region."""
+    end = min(end, len(data))
+    found: dict[tuple[int, str, int | None], DeltaLayout] = {}
+    for pos in range(start, min(end - 8, start + search)):
+        for order in (">", "<"):
+            tags: list[int | None] = [None]
+            if data[pos] != 0 and data[pos + 1] != 0:
+                tags.insert(0, data[pos])
+            for tag in tags:
+                lay = _delta_walk(data, pos, end, order, tag, max_values)
+                if lay is not None:
+                    found.setdefault((lay.end, order, tag), lay)
+    # Segmented layouts are strong evidence (a chain of markers); a plain stream is only offered when none exists.
+    segmented = [d for d in found.values() if d.tag is not None]
+    pool = segmented or list(found.values())
+    return sorted(pool, key=lambda d: (-d.segments, -d.values))[:2]
+
+
+def series_start(data: bytes, guess: TypeGuess, floor: int = 0) -> int:
+    """How far back a float series a guess found keeps going. Entropy splits one stream into several regions when the
+    signal goes quiet, so the region a guess comes from can start well after the samples do. Steps back one record at
+    a time while the values stay plausible floats of the same size; padding (zeros) or bytes of other data (tiny,
+    huge or not-a-number values) end the walk. Integer types are left alone: every byte pair is a valid integer."""
+    code = dict(GUESS_TYPES).get(guess.kind)
+    if code is None or not guess.kind.startswith("f"):
+        return guess.offset
+    dt = np.dtype(code)
+    stride = guess.stride
+    ahead = min(256, (len(data) - guess.offset) // stride)
+    if ahead < 16:
+        return guess.offset
+
+    def at(off: int) -> float:
+        with np.errstate(all="ignore"):
+            return float(np.frombuffer(data, dtype=dt, count=1, offset=off)[0])
+
+    known = np.array([at(guess.offset + i * stride) for i in range(ahead)])
+    if not np.isfinite(known).all():
+        return guess.offset
+    big = min(1e15, 1e6 * (float(np.max(np.abs(known))) or 1.0))  # chromatogram peaks reach 1000x the baseline
+    off = earliest = guess.offset
+    zeros = 0
+    while off - stride >= floor:
+        v = at(off - stride)
+        if not np.isfinite(v) or abs(v) > big or 0 < abs(v) < 1e-30:
+            break
+        zeros = zeros + 1 if v == 0 else 0
+        if zeros >= 8:
+            break  # padding before the samples
+        off -= stride
+        if v != 0:
+            earliest = off
+    return earliest

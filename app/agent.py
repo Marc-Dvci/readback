@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import bytescan, ksy
+from . import axis, bytescan, ksy
 from .checks import Check, Printed, Report, compare, copied_values, is_number_text
 from .llm import LLM, Completion, EmptyAnswer, LLMError
 from .output import ReaderOutput
@@ -43,7 +43,9 @@ items.
 {"hexdump": [[offset, length]], "decode": [[offset, "f8le", 16]], "types": [[offset, length]], "find_number": ["820.383"], "find_text": ["DD-ALK6B"]}
 ```
 decode shows values of one type from an offset (types: i1 u1 i2le i2be u2le u2be i4le i4be u4le u4be f4le f4be \
-f8le f8be i8le i8be). types ranks the plain sample types for a byte range by how smooth a series they give. find_number searches 16/32/64-bit integers and floats in both byte orders; find_text searches \
+f8le f8be i8le i8be). types ranks the plain sample types for a byte range by how smooth a series they give, and \
+reports delta coding (each 16-bit value a step from the previous sample, often in segments with a small header) \
+when the bytes follow it. find_number searches 16/32/64-bit integers and floats in both byte orders; find_text searches \
 ASCII and UTF-16.
 
 2. A script, to test a hypothesis by running code on the bytes. It runs with `data` (the file's bytes) and you get \
@@ -213,6 +215,7 @@ def run_probe(data: bytes, req: dict[str, Any], limit: int = 6000) -> str:
             out.append(f"types {item!r}: give [offset, length]")
             continue
         out.append(f"types for 0x{a:x}-0x{b:x}:\n" + bytescan.describe_guesses(bytescan.guess_types(data, a, b)))
+        out += [lay.describe() for lay in bytescan.delta_layouts(data, a, b)]
     for v in list(req.get("find_number", []))[:8]:
         s = str(v)
         try:
@@ -326,7 +329,25 @@ def first_message(name: str, data: bytes, checks: list[Check], hints: list[str],
     for start, end, _ in data_regions[:2]:
         if end - start >= 512:
             lines.append(f"Region 0x{start:x}-0x{end:x}:")
-            lines.append(bytescan.describe_guesses(bytescan.guess_types(data, start, end)))
+            guesses = bytescan.guess_types(data, start, end)
+            lines.append(bytescan.describe_guesses(guesses))
+            if guesses and guesses[0].roughness <= 0.5:
+                top = guesses[0]
+                begin = bytescan.series_start(data, top)
+                if begin < top.offset - 64:
+                    count = (len(data) - begin) // top.stride
+                    lines.append(
+                        f"  the {top.kind} series runs on before this region: it starts at 0x{begin:x} (where the "
+                        f"values stop following it), about {count} values to the end of the file"
+                    )
+    deltas: dict[int, str] = {}
+    for start, end, _ in data_regions[:6]:
+        if end - start >= 256:
+            for lay in bytescan.delta_layouts(data, start, end):
+                deltas.setdefault(lay.offset, lay.describe())
+    if deltas:
+        lines += ["", "Delta-coded sample layouts found (checked byte by byte: each walk covers its region):"]
+        lines += list(deltas.values())[:2]
     lines += ["", "Start: run a script or a probe if you need to, or send a first reader."]
     return "\n".join(lines)
 
@@ -483,6 +504,8 @@ class DecodeRun:
         self.need_think = False
         self.seen_probes: dict[str, int] = {}
         self.seen_scripts: dict[str, int] = {}
+        self.axis_notes: set[str] = set()
+        self.last_nudge = 0
         self.repeats = 0
         self.stall = 0
         self.path = path
@@ -724,6 +747,9 @@ class DecodeRun:
                 stored = stored_numbers_note(attempt, self.data)
                 if stored:
                     replies.append(stored)
+                solved = self._axis_note(attempt)
+                if solved:
+                    replies.append(solved)
                 if st.verified:
                     return
                 replies.append(self._progress_note(attempt, previous_best, previous_best_attempt))
@@ -748,9 +774,31 @@ class DecodeRun:
                     "content": messages[-1]["content"] + "\n\nYou repeated an earlier step. Take a new hypothesis.",
                 }
                 continue
+            if not codes and st.best is None and n >= 6 and n - self.last_nudge >= 6:
+                # Scripts alone never verify: the checks and the solvers only help once a reader runs.
+                self.last_nudge = n
+                replies.append(
+                    "No reader has run yet. Send a complete ```python``` reader now with what you know, even if parts "
+                    "are guesses: each reader is checked at once, and code then works out the axis and the scale "
+                    "from the user's values."
+                )
             left = self._time_left()
             replies.append(f"Time left: {max(0.0, left):.0f} s.")
             messages.append({"role": "user", "content": "\n\n".join(replies)})
+
+    def _axis_note(self, attempt: Attempt) -> str:
+        """When the points miss, try the axis and scale pairs the header stores (once per distinct answer)."""
+        if attempt.report is None or attempt.run.main is None or self.state.verified:
+            return ""
+        missed = [r.check for r in attempt.report.results if not r.matched and r.check.kind == "point"]
+        if len(missed) < 2:
+            return ""
+        text = axis.note(self.data, attempt.run.main, missed)
+        if not text or text in self.axis_notes:
+            return ""
+        self.axis_notes.add(text)
+        self.emit({"type": "solver", "n": attempt.turn, "text": text})
+        return text
 
     def _script(self, script: str, n: int) -> str:
         """Run an analysis script on the bytes and return what it printed."""

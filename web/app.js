@@ -429,6 +429,14 @@ const handlers = {
     p.textContent = `Looked at the bytes: ${parts.join(" · ")}`.slice(0, 220);
     div.append(p);
   },
+  solver(ev, run) {
+    const div = run.turns[tk(ev)];
+    if (!div) return;
+    const d = document.createElement("details");
+    d.className = "attempt-line";
+    d.innerHTML = `<summary>Code found the axis and the scale the header stores</summary><pre class="stream" tabindex="0">${esc(ev.text)}</pre>`;
+    div.append(d);
+  },
   script(ev, run) {
     const div = run.turns[tk(ev)];
     if (!div) return;
