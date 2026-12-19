@@ -1,0 +1,48 @@
+{
+  "id": "20261219-143310-9e5276",
+  "file": "brown.D_dad1A.ch",
+  "size": 4032,
+  "checks": [
+    {
+      "kind": "text",
+      "note": "method",
+      "value": "DD-ALK6B.M"
+    },
+    {
+      "kind": "text",
+      "note": "date",
+      "value": "17-Jun-06, 15:40:38"
+    },
+    {
+      "kind": "number",
+      "note": "wavelength",
+      "value": "254"
+    },
+    {
+      "kind": "point",
+      "note": "cursor readout: minutes, signal",
+      "x": "6.049",
+      "y": "820.383"
+    },
+    {
+      "kind": "point",
+      "note": "cursor readout: minutes, signal",
+      "x": "1.762",
+      "y": "-1.910"
+    },
+    {
+      "kind": "point",
+      "note": "cursor readout: minutes, signal",
+      "x": "7.162",
+      "y": "-5.642"
+    }
+  ],
+  "hints": [
+    "Agilent ChemStation chromatogram (one detector signal). Time axis in minutes."
+  ],
+  "model": "DeepSeek V4.1 Flash, Ultra-fast",
+  "budget_s": 180,
+  "case": "chemstation-dad-2006",
+  "created": "2026-12-19T14:33:10+00:00",
+  "extra": []
+}

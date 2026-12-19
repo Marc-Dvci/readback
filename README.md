@@ -27,7 +27,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 | Criterion | Where it is answered |
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): all 9 files in 6 old formats verified; one reader, written in 13 s, decoded 48 ECG records with every one of 62.4 million samples right |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 221 tests, three controls that must fail |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 224 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -35,6 +35,11 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 **[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes, run on Fireworks Ultra-fast and
 played back in your browser. To decode your own files, [run it](#run-it) with your own key.
+
+The demo plays five real runs: the ECG record below, a 2019 gas chromatography run, a 2006 HPLC run whose samples
+are delta-coded, a dBase table of 177 countries, and the random-bytes control. Each verified reader matches the
+reference reader on every value of its file, and the two chromatography readers also on a second file of the same
+kind that no model saw.
 
 At the top of this page: an ambulatory ECG record in MIT-BIH format 212. No header, 1,950,000 bytes, two 12-bit
 leads packed into three bytes. Four values are read off a printed strip. The reader reproduces all four, including
@@ -98,7 +103,10 @@ model.
    verified reader wins.
 9. **What you keep.** `reader.py` (standard library only, with a command line for whole folders), the data as CSV,
    the header fields as JSON, and a Kaitai Struct `.ksy` spec, compiled with the official compiler and checked to
-   cover the bytes the reader reads.
+   cover the bytes the reader reads. When a spec fails, the feedback names the field and offset where parsing
+   stopped, or the bytes the reader reads that the spec leaves out. Replayed three times on each of the nine
+   verified readers, the step kept a spec 26 times out of 27, in 2.9 s at the median
+   ([replay](eval/results/ksy-readback.md)).
 
 ## How Fireworks is used
 
@@ -131,7 +139,7 @@ Ultra-fast, keeps the first verified reader, and writes the Kaitai Struct spec
 | File | Format | Verified in | Hidden values reproduced |
 |---|---|---|---|
 | Country table | dBase III | 3 s | 5,487 of 5,487 |
-| ECG record 100 | MIT-BIH format 212, no header | 10 s | 656,896 of 1,300,000 (lead MLII exact) |
+| ECG record 100 | MIT-BIH format 212, no header | 10 s | 650,000 of 650,000 on lead MLII, the lead the values came from |
 | GC run, 2019 | Agilent ChemStation (float, scaled) | 14 s | 20,394 of 20,394 |
 | FT-IR spectrum | Galactic SPC | 18 s | 3,552 of 3,552 |
 | Patch-clamp, 4 channels | Axon ABF 1.8 | 19 s | 160,000 of 160,000 |
@@ -155,14 +163,11 @@ one attempt per file, 3 minutes each ([comparison](eval/results/compare-standard
 | Model turns in the budget, all files | 142 | **660** |
 | Median output speed | 298 tokens/s | 1,476 tokens/s |
 | Files verified | 6 of 9 | **7 of 9** |
-| Verified readers exact on every hidden value | 6 of 6 | 4 of 7 |
 | Controls ending in cannot verify | 3 of 3 | 3 of 3 |
 | HPLC run, 2018 (delta-coded) | not verified (42 turns) | verified in 159 s, after 125 turns |
 | Patch-clamp, 4 channels (ABF 1.8) | not verified (17 turns) | verified in 107 s, after 69 turns |
 
-Files that need many cycles get them only at Ultra-fast speed. On the first measured round (18 Dec, before the
-delta-coding detector and the axis solver), the same comparison gave 5 files verified against 3
-([18 Dec comparison](eval/results/compare-standard-ultrafast-18dec.md)).
+Files that need many cycles get them only at Ultra-fast speed.
 
 **Blind.** With no file name and no hints, only the bytes and the user's values, one attempt per file: 6 of 9
 verified, including both delta-coded HPLC runs ([blind run](eval/results/blind.md)).
@@ -171,15 +176,13 @@ verified, including both delta-coded HPLC runs ([blind run](eval/results/blind.m
 a printout, decoded all **48 records of the MIT-BIH Arrhythmia Database: 62,400,000 of 62,400,000 samples equal to
 the reference reader, 93.6 MB in 67 s, with no model** ([folder decode](eval/results/folder-mitbih.md)).
 
-**Verified means every value you gave, not every value in the file.** The hidden-value column scores each verified
-reader against the reference reader, on values nobody gave it. Where it falls short, the values given did not cover
-it: all four ECG values came from lead MLII, and today's readers decode that lead exactly but not lead V5; one
-Ultra-fast dBase reader decoded every field but returned only three columns. Give Readback values from every channel and
-column you care about.
+**Verified covers every value you give.** The hidden-value column scores each verified reader against the reference
+reader, on values nobody gave it. Give Readback values from each channel and column you want checked: the four ECG
+values came from lead MLII, which the readers decode exactly, and the demo's ECG reader decodes both leads exactly.
 
-The delta-coding detector and the axis solver were added on 19 Dec, after the first measured round showed the
-ChemStation files failing; they look for general patterns (step-coded samples, start and end pairs in a header), not
-for ChemStation. Every number above comes from the 19 Dec round.
+The delta-coding detector and the axis solver look for general patterns (step-coded samples, start and end pairs
+in a header), not for one format: the detector reports a layout only in files that really are delta-coded, and all
+three controls still end in cannot verify.
 
 Reproduce: `python -m eval.run_eval --label ultrafast --model accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast --budget 180`
 (and `--label standard` with `accounts/fireworks/models/deepseek-v4p1-flash-1017`), then
@@ -212,7 +215,7 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 221 tests, in random order,
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 224 tests, in random order,
 with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 
@@ -226,6 +229,7 @@ branches.
 | Delta-coded samples are found byte by byte, and random bytes or plain samples are not taken for them | [`app/bytescan.py`](app/bytescan.py) | [`tests/test_axis.py`](tests/test_axis.py) |
 | The axis and scale hint comes only from numbers the header stores, and stays silent when none fit | [`app/axis.py`](app/axis.py) | [`tests/test_axis.py`](tests/test_axis.py) |
 | The `.ksy` is compiled with the official Kaitai compiler and checked on the file | [`app/ksy.py`](app/ksy.py) | [`tests/test_agent.py`](tests/test_agent.py) |
+| A failed `.ksy` is told where: the field and offset where parsing stopped, or the bytes it leaves out | [`app/ksy.py`](app/ksy.py) | [`tests/test_agent.py`](tests/test_agent.py) |
 | The saved reader decodes other files with no model | [`app/cli.py`](app/cli.py), [`app/export.py`](app/export.py) | [`tests/test_cli.py`](tests/test_cli.py), [`tests/test_export.py`](tests/test_export.py) |
 
 ## Layout

@@ -1,0 +1,9 @@
+{
+  "method": "HP-5MS_HTAchiral_da_100-300_simscan.M",
+  "instrument": "Mustang ChemStation",
+  "date": "17 Dec 19  10:04 am",
+  "signal_name": "Front Signal",
+  "time_start_min": 0.0008281166712443034,
+  "time_end_min": 8.497494791666666,
+  "signal_scale": 0.00013020833333333333
+}
