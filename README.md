@@ -7,10 +7,10 @@ keeps rewriting it until the decoded values match what you can still see.**
 [![Decision core coverage](https://img.shields.io/badge/decision%20core%20coverage-94%25-brightgreen)](#run-it)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[![Readback decoding an ECG record with no header: the byte map lights up as the reader reads it, the decoded trace
-passes through four values from a printed strip, and the verdict reads verified](docs/ecg.gif)](https://huggingface.co/spaces/ab1221/readback)
+[![The Readback film on YouTube: the bytes of an ECG file with no header become the trace its verified reader
+decoded](docs/film.png)](https://youtu.be/z1SLECm8_mQ)
 
-**[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes on Fireworks Ultra-fast, in your
+**[Watch the film](https://youtu.be/z1SLECm8_mQ)** (3 min) · **[Open the demo](https://huggingface.co/spaces/ab1221/readback)**: real decodes on Fireworks Ultra-fast, in your
 browser, no sign-in.
 
 In IT audits I worked on, I met data that only one old program could still read. Readback is the tool I wanted then.
@@ -28,7 +28,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 |---|---|
 | User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): all 9 files in 6 old formats verified; one reader, written in 13 s, decoded 48 ECG records with every one of 62.4 million samples right |
 | Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 224 tests, three controls that must fail |
-| Presentation and demo (25 %) | [The demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
+| Presentation and demo (25 %) | [The film](https://youtu.be/z1SLECm8_mQ), [the demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
 ## See it work
@@ -41,7 +41,10 @@ are delta-coded, a dBase table of 177 countries, and the random-bytes control. E
 reference reader on every value of its file, and the two chromatography readers also on a second file of the same
 kind that no model saw.
 
-At the top of this page: an ambulatory ECG record in MIT-BIH format 212. No header, 1,950,000 bytes, two 12-bit
+[![Readback decoding an ECG record with no header: the byte map lights up as the reader reads it, the decoded trace
+passes through four values from a printed strip, and the verdict reads verified](docs/ecg.gif)](https://huggingface.co/spaces/ab1221/readback)
+
+Above: an ambulatory ECG record in MIT-BIH format 212. No header, 1,950,000 bytes, two 12-bit
 leads packed into three bytes. Four values are read off a printed strip. The reader reproduces all four, including
 the one kept back from the model, in 13 seconds; a Kaitai Struct spec follows in under a second.
 
