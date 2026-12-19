@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -66,11 +67,42 @@ def _rb_flat(obj, prefix, fields, tables, spans, depth):
             fields[key] = _rb_scalar(v)
 
 
+def _rb_open(obj, prefix, depth):
+    # The field the parser was reading when it stopped: (path, start offset, items read so far).
+    dbg = getattr(obj, "_debug", None) or {}
+    for n in reversed(list(dbg)):
+        d = dbg[n]
+        if "start" not in d or "end" in d:
+            continue
+        name = n[3:] if n.startswith("_m_") else n
+        v = vars(obj).get(n, vars(obj).get(name))
+        if depth < 8 and isinstance(v, _RbStruct):
+            return _rb_open(v, prefix + name + ".", depth + 1) or (prefix + name, d["start"], None)
+        if isinstance(v, list):
+            if depth < 8 and v and isinstance(v[-1], _RbStruct):
+                inner = _rb_open(v[-1], "%s%s[%d]." % (prefix, name, len(v) - 1), depth + 1)
+                if inner:
+                    return inner
+            return (prefix + name, d["start"], len(v))
+        return (prefix + name, d["start"], None)
+    return None
+
+
 def read(data):
     from kaitaistruct import KaitaiStream, BytesIO
 
     obj = __ROOT__(KaitaiStream(BytesIO(bytes(data))))
-    obj._read()
+    try:
+        obj._read()
+    except Exception as e:
+        where = _rb_open(obj, "", 0)
+        msg = "%s: %s" % (type(e).__name__, e)
+        if where:
+            msg += ". The parser stopped in field %s, which starts at 0x%x in its stream" % (where[0], where[1])
+            if where[2] is not None:
+                msg += ", after %d item%s" % (where[2], "" if where[2] == 1 else "s")
+        msg += ". The file is %d bytes (0x%x)." % (len(data), len(data))
+        raise RuntimeError(msg) from None
     fields, tables, spans = {}, {}, []
     _rb_flat(obj, "", fields, tables, spans, 0)
     return {"fields": fields, "tables": tables, "spans": spans}
@@ -149,6 +181,47 @@ def overlap(x: list[tuple[int, int]], y: list[tuple[int, int]]) -> int:
     return total
 
 
+def subtract(x: list[tuple[int, int]], y: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The parts of ranges x that no range in y covers."""
+    out: list[tuple[int, int]] = []
+    ys = merge(y)
+    for a, b in merge(x):
+        pos = a
+        for c, d in ys:
+            if d <= pos or c >= b:
+                continue
+            if c > pos:
+                out.append((pos, c))
+            pos = max(pos, d)
+        if pos < b:
+            out.append((pos, b))
+    return out
+
+
+def coverage_gap(reader: list[tuple[int, int]], spans: list[tuple[int, int, str]]) -> str:
+    """Where the reader reads, what the .ksy leaves out, and the .ksy fields nearest to the largest gap."""
+    read = ", ".join(f"0x{a:x}-0x{b:x}" for a, b in merge(reader)[:8])
+    missed = sorted(subtract(reader, [(a, b) for a, b, _ in spans]), key=lambda r: r[0] - r[1])
+    text = f"The reader reads bytes {read}."
+    if not missed:
+        return text
+    a, b = missed[0]
+    text += f" The largest part the .ksy does not describe: 0x{a:x}-0x{b:x} ({b - a} bytes)."
+    near = sorted(spans, key=lambda s: min(abs(int(s[0]) - a), abs(int(s[1]) - a)))[:4]
+    if near:
+        fields = ", ".join(f"{n} 0x{int(s):x}-0x{int(e):x}" for s, e, n in sorted(near))
+        text += f" The .ksy fields nearest to it: {fields}."
+    if spans:
+        text += f" The .ksy's last field ends at 0x{max(int(s[1]) for s in spans):x}."
+    return text
+
+
+def failed_instances(fields: Mapping[str, object]) -> str:
+    """Instances are read when asked for, so their errors show up as field values: name them."""
+    errs = [f"{k}: {str(v)[7:]}" for k, v in fields.items() if isinstance(v, str) and v.startswith("error: ")]
+    return f" Instances that failed to read: {'; '.join(errs[:3])}." if errs else ""
+
+
 def check_ksy(text: str, path: Path, reader_coverage: list[tuple[int, int]]) -> KsyResult:
     """Compile, run on the file, and measure how much of what the reader reads the .ksy describes."""
     python, err = compile_ksy(text)
@@ -168,7 +241,9 @@ def check_ksy(text: str, path: Path, reader_coverage: list[tuple[int, int]]) -> 
         return KsyResult(
             False,
             "coverage",
-            f"the .ksy describes {agreement:.0%} of the bytes the reader reads",
+            f"the .ksy describes {agreement:.0%} of the bytes the reader reads. "
+            + coverage_gap(reader_coverage, run.main.spans)
+            + failed_instances(run.main.fields),
             python,
             run,
             agreement,

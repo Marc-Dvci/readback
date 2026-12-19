@@ -1,0 +1,335 @@
+{
+  "turns": 8,
+  "rows": [
+    {
+      "case": "chemstation-dad-2006",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.63,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-dad-2006",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.87,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-dad-2006",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.62,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-adc-2018",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.65,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-adc-2018",
+      "ok": true,
+      "tries": 2,
+      "seconds": 2.58,
+      "stages": [
+        "coverage",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-adc-2018",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.25,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-fid-2019",
+      "ok": true,
+      "tries": 2,
+      "seconds": 2.57,
+      "stages": [
+        "parse",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-fid-2019",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.29,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "chemstation-fid-2019",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.48,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf1-4ch",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.53,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf1-4ch",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.73,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf1-4ch",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.61,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf2-ramp",
+      "ok": true,
+      "tries": 2,
+      "seconds": 5.21,
+      "stages": [
+        "compile",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf2-ramp",
+      "ok": true,
+      "tries": 1,
+      "seconds": 4.55,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "abf2-ramp",
+      "ok": true,
+      "tries": 2,
+      "seconds": 3.17,
+      "stages": [
+        "compile",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "mitbih-212",
+      "ok": true,
+      "tries": 1,
+      "seconds": 14.03,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "mitbih-212",
+      "ok": true,
+      "tries": 1,
+      "seconds": 14.43,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "mitbih-212",
+      "ok": true,
+      "tries": 1,
+      "seconds": 14.5,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-ftir",
+      "ok": true,
+      "tries": 3,
+      "seconds": 5.08,
+      "stages": [
+        "parse",
+        "parse",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-ftir",
+      "ok": true,
+      "tries": 3,
+      "seconds": 4.36,
+      "stages": [
+        "parse",
+        "coverage",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-ftir",
+      "ok": true,
+      "tries": 4,
+      "seconds": 5.53,
+      "stages": [
+        "coverage",
+        "coverage",
+        "coverage",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-raman",
+      "ok": true,
+      "tries": 1,
+      "seconds": 3.84,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-raman",
+      "ok": true,
+      "tries": 4,
+      "seconds": 4.79,
+      "stages": [
+        "coverage",
+        "parse",
+        "parse",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "spc-raman",
+      "ok": true,
+      "tries": 1,
+      "seconds": 1.2,
+      "stages": [
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "dbase-countries",
+      "ok": false,
+      "tries": 8,
+      "seconds": 11.56,
+      "stages": [
+        "parse",
+        "parse",
+        "parse",
+        "parse",
+        "parse",
+        "compile",
+        "parse",
+        "parse"
+      ],
+      "last_error": "reader.py line 297, in read: raise RuntimeError(msg) from None\nRuntimeError: TypeError: '<' not supported between instances of 'NoneType' and 'int'. The parser stopped in field records[0].fields, which starts at 0x1541 in its stream. The file is 531808 bytes (0x81d60).",
+      "answers": [
+        "```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: name\n        type: str\n        size: 11\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n    instances:\n      terminator:\n        value: field_type\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: _root.record_length - 1\n        encoding: ISO-8859-1\n```",
+        "The terminator check must be on the descriptor's first byte (0x0D), not on field_type; I'll add a `terminator` field reading the first byte and stop on it.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: _root.record_length - 1\n        encoding: ISO-8859-1\n```",
+        "The last record is short (file ends before full record_length); I'll make the record body size-eos-safe by reading only what's available \u2014 but Kaitai needs a fixed size. The real issue: 177 records \u00d7 record_length overshoots. I'll size the record body to the remaining bytes when it's the last one.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size-eos: true\n        encoding: ISO-8859-1\n```",
+        "size-eos consumed the rest of the file in record 0. I'll give each record a fixed body size of record_length - 1, and cap the last record's body to what remains.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: _root.record_length - 1\n        encoding: ISO-8859-1\n```",
+        "The last record is truncated (2943 bytes instead of 2973). I'll make the record body size the min of record_length-1 and remaining bytes.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: _root.record_length - 1\n        encoding: ISO-8859-1\n    instances:\n      body_size:\n        value: _root.record_length - 1\n```",
+        " read the body with size-eos only when it's the final record, otherwise fixed size. Simplest: give the record body a size of `min(record_length-1, remaining)` via an instance.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: body_size\n        encoding: ISO-8859-1\n    instances:\n      body_size:\n        value: (_io.size - _io.pos < _root.record_length - 1) ? (_io.size - _io.pos) : (_root.record_length - 1)\n```",
+        "aining when it's smaller using a switch on a boolean.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: body_size\n        encoding: ISO-8859-1\n    instances:\n      remaining:\n        value: _io.size - _io.pos\n      body_size:\n        value: _root.record_length - 1\n        if: remaining >= _root.record_length - 1\n      body_size_short:\n        value: remaining\n        if: remaining < _root.record_length - 1\n```",
+        "ngle `body_size` instance with a switch-on expression.\n\n```yaml\nmeta:\n  id: dbf_countries\n  endian: le\nseq:\n  - id: version\n    type: u1\n  - id: last_update\n    type: u1\n    repeat: expr\n    repeat-expr: 3\n  - id: record_count\n    type: u4\n  - id: header_length\n    type: u2\n  - id: record_length\n    type: u2\n  - id: reserved\n    type: u1\n    repeat: expr\n    repeat-expr: 20\n  - id: field_descriptors\n    type: field_descriptor\n    repeat: until\n    repeat-until: _.terminator == 0x0D\n  - id: records\n    type: record\n    repeat: expr\n    repeat-expr: record_count\ninstances:\n  field_count:\n    value: field_descriptors.size - 1\ntypes:\n  field_descriptor:\n    seq:\n      - id: terminator\n        type: u1\n      - id: name\n        type: str\n        size: 10\n        encoding: ISO-8859-1\n      - id: field_type\n        type: u1\n      - id: reserved\n        type: u1\n        repeat: expr\n        repeat-expr: 4\n      - id: field_length\n        type: u1\n      - id: decimal_count\n        type: u1\n      - id: reserved2\n        type: u1\n        repeat: expr\n        repeat-expr: 14\n  record:\n    seq:\n      - id: deletion_flag\n        type: u1\n      - id: fields\n        type: str\n        size: body_size\n        encoding: ISO-8859-1\n    instances:\n      remaining:\n        value: _io.size - _io.pos\n      body_size:\n        value: remaining\n        if: remaining < _root.record_length - 1\n      body_size_full:\n        value: _root.record_length - 1\n        if: remaining >= _root.record_length - 1\n```"
+      ]
+    },
+    {
+      "case": "dbase-countries",
+      "ok": true,
+      "tries": 2,
+      "seconds": 2.87,
+      "stages": [
+        "parse",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    },
+    {
+      "case": "dbase-countries",
+      "ok": true,
+      "tries": 3,
+      "seconds": 5.14,
+      "stages": [
+        "compile",
+        "parse",
+        "checked"
+      ],
+      "last_error": "",
+      "answers": []
+    }
+  ]
+}

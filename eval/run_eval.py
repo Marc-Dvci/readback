@@ -22,7 +22,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.agent import Budget, DecodeRun  # noqa: E402
+from app.agent import KSY_TURNS, Budget, DecodeRun  # noqa: E402
 from app.checks import Check  # noqa: E402
 from app.llm import Endpoint, FireworksLLM, lane_llms  # noqa: E402
 from app.sandbox import run_reader  # noqa: E402
@@ -76,7 +76,7 @@ def run_case(
         budget,
         None,
         emit,
-        ksy_turns=5 if ksy else 0,
+        ksy_turns=KSY_TURNS if ksy else 0,
         think_tokens=think,
         lanes=lanes,
         lane_llms=llms,

@@ -86,7 +86,8 @@ best reader so far, and change one hypothesis at a time.
 """
 
 BLOCK = re.compile(r"```(python|py|probe|json|script)[^\n]*\n(.*?)```", re.DOTALL)
-KSY_BLOCK = re.compile(r"```(?:yaml|yml|ksy)[^\n]*\n(.*?)```", re.DOTALL)
+KSY_BLOCK = re.compile(r"```(yaml|yml|ksy)?[^\n]*\n(.*?)```", re.DOTALL)
+KSY_TURNS = 8  # tries at a .ksy after a verified reader: each is a second or two at Ultra-fast speed
 KSY_PROMPT = """The reader is verified: every check matched.
 
 Now describe the same layout as a Kaitai Struct spec (.ksy), so the format can be read from any language. Send it \
@@ -95,12 +96,18 @@ in a ```yaml block. It is compiled with kaitai-struct-compiler 0.11 and run on t
 - meta: id (snake_case) and endian.
 - seq for consecutive fields from offset 0; instances with pos for values at fixed offsets.
 - Text: type str with size and encoding, or a small user type for length-prefixed text.
-- Arrays: repeat: eos, or repeat: expr with repeat-expr.
+- Arrays: repeat: expr with repeat-expr, or repeat: eos when the stream ends exactly after the last item.
 - Describe what is stored (raw values, counts, scale factors). Do not compute time axes or physical units.
-- Cover every byte range your reader reads.
-- Kaitai details that often fail: single-byte text uses encoding ISO-8859-1 (ASCII fails on bytes over 127); there
-  is no peek in expressions; an array that ends at a terminator uses repeat: until with a condition on the element
-  just read (`_`), or lives in a sized substream (a field with size: and a type whose seq uses repeat: eos)."""
+- Cover every byte range your reader reads, at the same offsets your reader uses.
+- Data that starts at an offset your reader knows: an instance with pos: and that offset, not padding in seq. If
+  it runs to the end of the file, count the items: repeat-expr: (_io.size - offset) / 8 (whole items only).
+- When the header stores a count or a length, use it for repeat-expr or size instead of looking for a terminator.
+- Kaitai details that often fail: integer types are u1 u2 u4 u8 s1 s2 s4 s8, floats f4 f8, with be or le to set
+  the byte order (there is no u3: use size: 3, or b24); the rest of a stream is size-eos: true; the stream length
+  in expressions is _io.size; / divides integers (there is no // and no len()); single-byte text uses encoding
+  ISO-8859-1 (ASCII fails on bytes over 127); there is no peek in expressions; an array that ends at a terminator
+  uses repeat: until with a condition on the element just read (`_`), or lives in a sized substream (a field with
+  size: and a type whose seq uses repeat: eos)."""
 MAX_CONTEXT_CHARS = 140_000
 FEEDBACK_LIMIT = 9000
 
@@ -485,7 +492,7 @@ class DecodeRun:
         extra_files: list[Path] | None = None,
         emit: Emit | None = None,
         clock: Callable[[], float] = time.perf_counter,
-        ksy_turns: int = 5,
+        ksy_turns: int = KSY_TURNS,
         think_tokens: int = 4000,
         lanes: int = 1,
         lane_llms: list[LLM] | None = None,
@@ -887,7 +894,7 @@ class DecodeRun:
         for k in range(1, self.ksy_turns + 1):
             comp = self._call(messages, st.turns + k, "ksy")
             text = THINK.sub("", comp.text)
-            found = KSY_BLOCK.findall(text)
+            found = [body for lang, body in KSY_BLOCK.findall(text) if lang or body.lstrip().startswith("meta:")]
             if not found:
                 messages.append({"role": "user", "content": "Send the .ksy in a ```yaml block."})
                 continue

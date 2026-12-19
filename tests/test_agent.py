@@ -372,3 +372,33 @@ def test_a_reader_that_fits_the_shown_values_fails_the_kept_back_one() -> None:
     assert first["report"]["verified"] is True and first["held"] == {"count": 1, "ok": False}
     assert "kept back from you" in llm.calls[1][-1]["content"]
     assert st.verified and float(held[0].x) > 5
+
+
+def test_a_spec_in_an_untagged_block_is_read() -> None:
+    d = run([fenced(FID_READER), f"Here it is.\n```\n{KSY}```"], ksy_turns=1)
+    assert d.state.ksy == KSY
+
+
+def test_a_spec_that_runs_past_the_end_says_which_field_and_where() -> None:
+    spec = (
+        "meta:\n  id: t\n  endian: le\nseq:\n  - id: head\n    size: 0x1800\n"
+        "  - id: samples\n    type: f8\n    repeat: expr\n    repeat-expr: 100000\n"
+    )
+    d = run([fenced(FID_READER), f"```yaml\n{spec}```"], ksy_turns=1)
+    ev = next(e for e in d.events if e["type"] == "ksy")
+    assert ev["stage"] == "parse"
+    assert "field samples, which starts at 0x1800 in its stream, after 10197 items" in ev["error"]
+    assert "The file is 87720 bytes" in ev["error"]
+
+
+def test_a_spec_that_misses_the_samples_says_where_the_reader_reads_them() -> None:
+    spec = KSY.replace(
+        "pos: 0x1800\n    type: f8le\n    repeat: eos",
+        "pos: 0x1800\n    type: f8le\n    repeat: expr\n    repeat-expr: 2000000",
+    )
+    d = run([fenced(FID_READER), f"```yaml\n{spec}```"], ksy_turns=1)
+    ev = next(e for e in d.events if e["type"] == "ksy")
+    assert ev["stage"] == "coverage"
+    assert "The reader reads bytes" in ev["error"]
+    assert "The largest part the .ksy does not describe: 0x1800-0x156a8" in ev["error"]
+    assert "Instances that failed to read: samples:" in ev["error"]
