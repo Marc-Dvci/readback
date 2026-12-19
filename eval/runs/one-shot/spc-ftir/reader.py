@@ -1,30 +1,34 @@
 import struct
 
 def read(data: bytes) -> dict:
-    n = struct.unpack_from("<i", data, 0x04)[0]
-    x_start = struct.unpack_from("<d", data, 0x08)[0]
-    x_end = struct.unpack_from("<d", data, 0x10)[0]
-    # data block starts at 0x200; int16 values
-    raw = struct.unpack_from("<%dh" % n, data, 0x200)
-    # y scaling: SPC stores exponent/scale in subheader; here derive from data
-    # Use the fact that %T max ~100: find scale so max maps to 100
-    mx = max(raw) if raw else 1
-    # scale factor stored as float at 0x1e0? fall back to max->100
-    scale = 100.0 / mx if mx else 1.0
-    step = (x_end - x_start) / (n - 1) if n > 1 else 0.0
+    n = struct.unpack_from("<i", data, 4)[0]
+    ffirst = struct.unpack_from("<d", data, 8)[0]
+    flast = struct.unpack_from("<d", data, 16)[0]
+    fexp = data[3]
+    # data block starts at 0x200; SPC 16-bit Y values, 4-byte stride (2-byte Y + 2-byte pad)
+    # try 2-byte little-endian at 0x202 every 4 bytes as suggested by smoothness
+    scale = 2.0 ** fexp
     rows = []
+    step = (flast - ffirst) / (n - 1) if n > 1 else 0.0
     for i in range(n):
-        x = x_start + step * i
-        y = raw[i] * scale
-        rows.append([round(x, 4), round(y, 4)])
+        off = 0x202 + i * 4
+        if off + 2 > len(data):
+            break
+        y = struct.unpack_from("<h", data, off)[0]
+        x = ffirst + i * step
+        rows.append([x, y * scale])
+    # log block: find text after data
+    log_start = 0x1e1e
+    log = data[log_start:].split(b"\x00")[0].decode("latin-1", "replace")
+    fields = {
+        "npts": n,
+        "first_x": ffirst,
+        "last_x": flast,
+        "fexp": fexp,
+        "log": log,
+    }
     return {
-        "fields": {
-            "points": n,
-            "x_start_cm-1": x_start,
-            "x_end_cm-1": x_end,
-            "x_step_cm-1": step,
-            "y_scale": scale,
-        },
-        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "transmittance_pct"], "rows": rows}},
-        "spans": [[0, 0x200, "header"], [0x200, 0x200 + 2 * n, "data"]],
+        "fields": fields,
+        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "transmittance"], "rows": rows}},
+        "spans": [[0, 512, "header"], [512, 0x1e1e, "data"], [0x1e1e, len(data), "log"]],
     }

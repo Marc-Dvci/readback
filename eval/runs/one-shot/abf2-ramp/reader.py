@@ -1,76 +1,116 @@
 import struct
 
 def read(data: bytes) -> dict:
-    u = lambda o: struct.unpack_from("<I", data, o)[0]
-    i = lambda o: struct.unpack_from("<i", data, o)[0]
-    h = lambda o: struct.unpack_from("<h", data, o)[0]
-    d = lambda o: struct.unpack_from("<d", data, o)[0]
-    f = lambda o: struct.unpack_from("<f", data, o)[0]
+    u16 = lambda o: struct.unpack_from("<H", data, o)[0]
+    i16 = lambda o: struct.unpack_from("<h", data, o)[0]
+    i32 = lambda o: struct.unpack_from("<i", data, o)[0]
+    f32 = lambda o: struct.unpack_from("<f", data, o)[0]
+    u32 = lambda o: struct.unpack_from("<I", data, o)[0]
 
     fields = {}
     fields["signature"] = data[0:4].decode("ascii", "replace")
-    fields["version"] = "%d.%d.%d.%d" % (data[4], data[5], data[6], data[7])
-    fields["file_type"] = u(0x0C)
-    fields["file_size"] = u(0x10)
+    fields["file_info_size"] = i32(8)
+    nch = i32(12)
+    fields["num_channels"] = nch
+    # sample interval stored in microseconds (float) at 0x10
+    si = f32(16)
+    fields["sample_interval_us"] = si
+    rate = 1e6 / si if si else 0.0
+    fields["rate_hz"] = rate
+    fields["actual_acq_length"] = i32(36)
+    fields["actual_episodes"] = i32(44)
+    fields["file_start_date"] = i32(48)
+    fields["file_start_time"] = i32(52)
+    fields["header_version"] = i32(60)
 
-    # Protocol section (section id 0x0A at 0xDC, offset 0xB4)
-    proto = u(0xE0)
-    fields["protocol"] = data[proto:proto + 64].split(b"\x00")[0].decode("ascii", "replace")
-
-    # Strings section (id 0x0B at 0x10C, offset 0x110)
-    strings = u(0x110)
-    fields["creator"] = data[strings:strings + 16].split(b"\x00")[0].decode("ascii", "replace")
-
-    # ADCSection (id 0x01 at 0x4C, offset 0x50)
-    adc = u(0x50)
-    nchan = u(adc + 4)
-    fields["channel_count"] = nchan
-    fields["sample_rate_hz"] = f(adc + 0x14) if nchan else 0.0
-    if not fields["sample_rate_hz"]:
-        fields["sample_rate_hz"] = 20000.0
-    fields["sweep_count"] = u(adc + 0x0C)
-
-    # DACSection (id 0x02 at 0x5C, offset 0x60)
-    dac = u(0x60)
-    fields["dac_count"] = u(dac + 4)
-
-    # Protocol section: sweep start time
-    # Epoch / sweep info
-    # DataSection (id 0x03 at 0x6C, offset 0x70)
-    ds = u(0x70)
-    nblocks = u(ds + 4)
-    fields["data_block_count"] = nblocks
-
-    # Channel gain/offset from ADC section (first channel)
-    # ADC per-channel struct is 128 bytes starting at adc+0x40
-    ch = adc + 0x40
-    fscale = f(ch + 0x1C) if nchan else 1.0
-    foffset = f(ch + 0x20) if nchan else 0.0
-    fields["channel_scale"] = fscale
-    fields["channel_offset"] = foffset
-
-    # Data blocks: each block header 16 bytes, then int16 samples
-    rows = []
-    spans = [[0, 0x200, "header"]]
-    rate = fields["sample_rate_hz"] or 20000.0
-    for b in range(nblocks):
-        bh = ds + b * 16
-        if bh + 16 > len(data):
+    # Section map: ABF2 stores section entries as (type u32, offset u32, size u32) starting at 0x38
+    sections = {}
+    o = 0x38
+    for _ in range(20):
+        if o + 12 > 0x200:
             break
-        start = u(bh)
-        length = u(bh + 4)
-        nsamp = length // 2
-        if start + length > len(data) or nsamp <= 0:
-            continue
-        spans.append([start, start + length, "samples"])
-        for k in range(nsamp):
-            raw = h(start + 2 * k)
-            mv = raw * fscale + foffset
-            t = k / rate
-            rows.append([round(t, 6), round(mv, 4)])
+        st = u32(o)
+        so = u32(o + 4)
+        ss = u32(o + 8)
+        if st == 0 and so == 0 and ss == 0:
+            break
+        sections[st] = (so, ss)
+        o += 12
+
+    # Protocol name: search for the string in the file (stored in protocol section)
+    proto = ""
+    idx = data.find(b"0111 continuous ramp")
+    if idx >= 0:
+        end = data.find(b"\x00", idx)
+        proto = data[idx:end].decode("ascii", "replace")
+    fields["protocol"] = proto
+
+    # ADC section: per-channel scale/offset. ABF2 ADC section type is 3.
+    # Each channel entry is 128 bytes; scale at +0, offset at +4 (floats), units at +? 
+    scales = []
+    offsets = []
+    units = []
+    if 3 in sections:
+        adc_off, adc_size = sections[3]
+        for ch in range(nch):
+            base = adc_off + ch * 128
+            if base + 8 > len(data):
+                break
+            scales.append(f32(base))
+            offsets.append(f32(base + 4))
+            # units string often at +0x2c within channel block
+            ub = base + 0x2c
+            uend = data.find(b"\x00", ub, ub + 16)
+            if uend < 0:
+                uend = ub
+            units.append(data[ub:uend].decode("ascii", "replace"))
+    if not scales:
+        scales = [1.0] * nch
+        offsets = [0.0] * nch
+        units = [""] * nch
+    fields["channel_units"] = units
+    fields["channel_scales"] = scales
+    fields["channel_offsets"] = offsets
+
+    # Data section: type 1 (data) or 6 (synch). ABF2 data section type is 1.
+    data_off = None
+    data_size = 0
+    for t in (1, 6):
+        if t in sections:
+            data_off, data_size = sections[t]
+            break
+    if data_off is None:
+        data_off = 0x200 + 0x200  # fallback
+        data_size = len(data) - data_off
+
+    # Number of samples per channel
+    total_points = i32(36)  # fActualAcqLength = total points across channels
+    if total_points <= 0:
+        total_points = data_size // 2
+    n_per_ch = total_points // nch if nch else total_points
+
+    # Sweep structure: episodes. For simplicity, treat whole file as one sweep if episodes<=1,
+    # else split evenly.
+    episodes = i32(44) or 1
+    per_ep = n_per_ch // episodes if episodes else n_per_ch
+
+    # Build rows for sweep 1 (first episode), channel 0 (membrane potential)
+    ch = 0
+    scale = scales[ch] if ch < len(scales) else 1.0
+    offset = offsets[ch] if ch < len(offsets) else 0.0
+    rows = []
+    base_sample = 0
+    for i in range(per_ep):
+        pos = data_off + (base_sample + i) * nch * 2 + ch * 2
+        if pos + 2 > len(data):
+            break
+        raw = i16(pos)
+        val = raw * scale + offset
+        t = i / rate if rate else 0.0
+        rows.append([round(t, 6), round(val, 4)])
 
     return {
         "fields": fields,
-        "tables": {"signal": {"columns": ["time_s", "value_mV"], "rows": rows}},
-        "spans": spans,
+        "tables": {"sweep1_ch0": {"columns": ["time_s", "value_mV"], "rows": rows}},
+        "spans": [[0, 0x200, "file_info"], [data_off, data_off + data_size, "samples"]],
     }

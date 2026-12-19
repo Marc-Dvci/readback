@@ -1,5 +1,5 @@
 {
-  "reader": "eval\\runs\\ultrafast\\mitbih-212\\reader.py",
+  "reader": "runs\\20261218-220652-8e1edf\\out\\reader.py",
   "format": "mitbih",
   "files": 48,
   "decoded": 48,
@@ -7,7 +7,7 @@
   "values": 62400000,
   "matched": 62400000,
   "bytes": 93600000,
-  "decode_seconds": 73.34,
+  "decode_seconds": 67.19,
   "rows": [
     {
       "file": "100.dat",

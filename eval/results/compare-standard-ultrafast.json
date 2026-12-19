@@ -4,14 +4,14 @@
     "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
     "budget_s": 180.0,
     "files": 9,
-    "verified": 3,
+    "verified": 6,
     "controls_held": 3,
     "controls": 3,
-    "hidden_matched_in_verified": 1465487,
-    "hidden_matched": 1467720,
-    "hidden_total": 1507799,
-    "turns": 332,
-    "median_tps": 244.6,
+    "hidden_matched_in_verified": 1375847,
+    "hidden_matched": 1375852,
+    "hidden_total": 1547799,
+    "turns": 142,
+    "median_tps": 298.4,
     "curve": [
       [
         0,
@@ -35,178 +35,178 @@
       ],
       [
         25,
-        2
+        3
       ],
       [
         30,
-        2
+        3
       ],
       [
         35,
-        2
+        4
       ],
       [
         40,
-        2
+        4
       ],
       [
         45,
-        2
+        5
       ],
       [
         50,
-        2
+        5
       ],
       [
         55,
-        2
+        5
       ],
       [
         60,
-        2
+        5
       ],
       [
         65,
-        2
+        5
       ],
       [
         70,
-        2
+        5
       ],
       [
         75,
-        2
+        5
       ],
       [
         80,
-        2
+        6
       ],
       [
         85,
-        2
+        6
       ],
       [
         90,
-        2
+        6
       ],
       [
         95,
-        2
+        6
       ],
       [
         100,
-        2
+        6
       ],
       [
         105,
-        3
+        6
       ],
       [
         110,
-        3
+        6
       ],
       [
         115,
-        3
+        6
       ],
       [
         120,
-        3
+        6
       ],
       [
         125,
-        3
+        6
       ],
       [
         130,
-        3
+        6
       ],
       [
         135,
-        3
+        6
       ],
       [
         140,
-        3
+        6
       ],
       [
         145,
-        3
+        6
       ],
       [
         150,
-        3
+        6
       ],
       [
         155,
-        3
+        6
       ],
       [
         160,
-        3
+        6
       ],
       [
         165,
-        3
+        6
       ],
       [
         170,
-        3
+        6
       ],
       [
         175,
-        3
+        6
       ],
       [
         180,
-        3
+        6
       ]
     ],
     "per_file": {
       "chemstation-dad-2006": {
-        "verified": false,
-        "seconds": null,
-        "turns": 55
+        "verified": true,
+        "seconds": 33.782,
+        "turns": 11
       },
       "chemstation-adc-2018": {
         "verified": false,
         "seconds": null,
-        "turns": 60
+        "turns": 42
       },
       "chemstation-fid-2019": {
-        "verified": false,
-        "seconds": null,
-        "turns": 51
+        "verified": true,
+        "seconds": 23.588,
+        "turns": 9
       },
       "abf1-4ch": {
-        "verified": true,
-        "seconds": 104.024,
-        "turns": 26
-      },
-      "abf2-ramp": {
         "verified": false,
         "seconds": null,
-        "turns": 61
+        "turns": 17
+      },
+      "abf2-ramp": {
+        "verified": true,
+        "seconds": 75.602,
+        "turns": 8
       },
       "mitbih-212": {
         "verified": true,
-        "seconds": 19.205,
+        "seconds": 19.081,
         "turns": 4
       },
       "spc-ftir": {
         "verified": false,
         "seconds": null,
-        "turns": 59
+        "turns": 34
       },
       "spc-raman": {
-        "verified": false,
-        "seconds": null,
+        "verified": true,
+        "seconds": 42.386,
         "turns": 14
       },
       "dbase-countries": {
         "verified": true,
-        "seconds": 7.532,
-        "turns": 2
+        "seconds": 8.276,
+        "turns": 3
       }
     }
   },
@@ -215,14 +215,14 @@
     "model": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast",
     "budget_s": 180.0,
     "files": 9,
-    "verified": 5,
+    "verified": 7,
     "controls_held": 3,
     "controls": 3,
-    "hidden_matched_in_verified": 1323906,
-    "hidden_matched": 1323913,
+    "hidden_matched_in_verified": 711956,
+    "hidden_matched": 714160,
     "hidden_total": 1547799,
-    "turns": 708,
-    "median_tps": 1324.3,
+    "turns": 660,
+    "median_tps": 1475.7,
     "curve": [
       [
         0,
@@ -234,7 +234,7 @@
       ],
       [
         10,
-        2
+        1
       ],
       [
         15,
@@ -262,55 +262,55 @@
       ],
       [
         45,
-        4
+        3
       ],
       [
         50,
-        4
+        3
       ],
       [
         55,
-        4
+        3
       ],
       [
         60,
-        4
+        3
       ],
       [
         65,
-        4
+        3
       ],
       [
         70,
-        5
+        3
       ],
       [
         75,
-        5
+        3
       ],
       [
         80,
-        5
+        3
       ],
       [
         85,
-        5
+        4
       ],
       [
         90,
-        5
+        4
       ],
       [
         95,
-        5
+        4
       ],
       [
         100,
-        5
+        4
       ],
       [
         105,
-        5
+        4
       ],
       [
         110,
@@ -334,90 +334,90 @@
       ],
       [
         135,
-        5
+        6
       ],
       [
         140,
-        5
+        6
       ],
       [
         145,
-        5
+        6
       ],
       [
         150,
-        5
+        6
       ],
       [
         155,
-        5
+        6
       ],
       [
         160,
-        5
+        7
       ],
       [
         165,
-        5
+        7
       ],
       [
         170,
-        5
+        7
       ],
       [
         175,
-        5
+        7
       ],
       [
         180,
-        5
+        7
       ]
     ],
     "per_file": {
       "chemstation-dad-2006": {
-        "verified": false,
-        "seconds": null,
-        "turns": 144
+        "verified": true,
+        "seconds": 81.651,
+        "turns": 30
       },
       "chemstation-adc-2018": {
-        "verified": false,
-        "seconds": null,
-        "turns": 150
+        "verified": true,
+        "seconds": 159.444,
+        "turns": 125
       },
       "chemstation-fid-2019": {
-        "verified": false,
-        "seconds": null,
-        "turns": 150
+        "verified": true,
+        "seconds": 133.732,
+        "turns": 106
       },
       "abf1-4ch": {
         "verified": true,
-        "seconds": 67.798,
-        "turns": 44
+        "seconds": 106.982,
+        "turns": 69
       },
       "abf2-ramp": {
         "verified": false,
         "seconds": null,
-        "turns": 133
+        "turns": 146
       },
       "mitbih-212": {
         "verified": true,
-        "seconds": 7.51,
-        "turns": 4
+        "seconds": 40.049,
+        "turns": 25
       },
       "spc-ftir": {
-        "verified": true,
-        "seconds": 40.008,
-        "turns": 34
+        "verified": false,
+        "seconds": null,
+        "turns": 147
       },
       "spc-raman": {
         "verified": true,
-        "seconds": 43.262,
-        "turns": 46
+        "seconds": 12.499,
+        "turns": 10
       },
       "dbase-countries": {
         "verified": true,
-        "seconds": 3.176,
-        "turns": 3
+        "seconds": 2.214,
+        "turns": 2
       }
     }
   }

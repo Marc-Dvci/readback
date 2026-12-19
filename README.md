@@ -17,7 +17,7 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 | Track | Built with | Headline result |
 |---|---|---|
-| Indie | Fireworks Nexus, DeepSeek V4.1 Flash Ultra-fast | Same model and budget: 5 of 9 files verified on Ultra-fast, 3 of 9 on standard |
+| Indie | Fireworks Nexus, DeepSeek V4.1 Flash Ultra-fast | As shipped: 9 of 9 files verified, 3 of 3 controls refused; Ultra-fast fits 4.6 times the turns of the standard endpoint |
 
 [For judges](#for-judges) · [See it work](#see-it-work) · [How it works](#how-it-works) ·
 [Results](#results) · [Run it](#run-it)
@@ -26,8 +26,8 @@ In IT audits I worked on, I met data that only one old program could still read.
 
 | Criterion | Where it is answered |
 |---|---|
-| User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): one reader, written in 8 s, decoded 48 ECG records with every one of 62.4 million samples right |
-| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 215 tests, three controls that must fail |
+| User value (40 %) | [The problem](#the-problem): who it is for and what it saves. [Results](#results): all 9 files in 6 old formats verified; one reader, written in 13 s, decoded 48 ECG records with every one of 62.4 million samples right |
+| Technical execution (30 %) | [How it works](#how-it-works), [the checks](app/checks.py), [the sandbox](app/sandbox_runner.py), [the loop](app/agent.py), 221 tests, three controls that must fail |
 | Presentation and demo (25 %) | [The demo](https://huggingface.co/spaces/ab1221/readback), [See it work](#see-it-work) |
 | Documentation (5 %) | [Run it](#run-it), [How Fireworks is used](#how-fireworks-is-used), [the case set](cases/README.md) |
 
@@ -72,7 +72,9 @@ The model writes code; code decides. Every verdict comes from [`app/checks.py`](
 model.
 
 1. **Byte scan.** Plain code reads the file first: embedded text, where the user's values are stored as plain
-   numbers, and which sample type (float64, interleaved int16, ...) gives a smooth series in each data region.
+   numbers, which sample type (float64, interleaved int16, packed 12-bit, ...) gives a smooth series in each data
+   region and where that series starts, and whether the samples are delta-coded (16-bit steps from the previous
+   sample, in segments, with an escape to a full 32-bit value), checked byte by byte to the end of the stream.
 2. **The loop.** The model on Fireworks Ultra-fast, called with a Nexus key, sends three kinds of block: a probe
    (hex dumps, typed views), a script (analysis code run on the bytes), or a complete reader. Turns are fast, with reasoning off; on the second
    turn and whenever progress stalls, the model thinks for a bounded budget of about 4,000 tokens first.
@@ -84,13 +86,17 @@ model.
    and a column must not hold two channels row after row (a reader that did matched every point at the right times).
    When a check fails, the hint says why: the value is a few rows away, every point differs by one factor, or the
    factors disagree and the sample type is wrong.
-5. **One value kept back.** The model never sees one of the user's values. A reader that only fits the values it
+5. **Solvers.** When the user's points miss, plain code tries every start-and-end (or start-and-step) pair the
+   header stores, in the usual time units, and reports the one under which the points land on decoded values times
+   one scale the header also stores: "start and end stored as i4be at 0x11a and 0x11e / 60000; scale stored as f8be
+   at 0x127c". The model then reads those numbers from the bytes; nothing is copied into the reader.
+6. **One value kept back.** The model never sees one of the user's values. A reader that only fits the values it
    was shown fails it, and the model is told so without being told the value.
-6. **Refusals.** A reader that writes a user's value into its code, carries a long byte or hex constant (which can
+7. **Refusals.** A reader that writes a user's value into its code, carries a long byte or hex constant (which can
    turn any bytes into the expected text), or carries a fitted number such as `1640.08`, is refused.
-7. **Racing attempts.** In the app, two independent attempts at different temperatures race on each file; the first
+8. **Racing attempts.** In the app, two independent attempts at different temperatures race on each file; the first
    verified reader wins.
-8. **What you keep.** `reader.py` (standard library only, with a command line for whole folders), the data as CSV,
+9. **What you keep.** `reader.py` (standard library only, with a command line for whole folders), the data as CSV,
    the header fields as JSON, and a Kaitai Struct `.ksy` spec, compiled with the official compiler and checked to
    cover the bytes the reader reads.
 
@@ -98,7 +104,7 @@ model.
 
 | Product | What it does here | Why it is needed |
 |---|---|---|
-| Ultra-fast inference, through my Nexus key | The decode loop: every script, reader, thinking turn and `.ksy` turn runs on DeepSeek V4.1 Flash Ultra-fast, about 1,300 tokens per second | A decode is a chain of dependent turns (up to 150 in 3 minutes): speed turns into more write-test-fix cycles, and more files verified |
+| Ultra-fast inference, through my Nexus key | The decode loop: every script, reader, thinking turn and `.ksy` turn runs on DeepSeek V4.1 Flash Ultra-fast, about 1,500 tokens per second | A decode is a chain of dependent turns (up to 150 in 3 minutes): speed turns into more write-test-fix cycles, and more files verified |
 | Nexus Auto (`auto`) | Reads the values from a photo of the printout or the old screen (`READBACK_PHOTO_MODEL`) | One model id for a vision task; it served DeepSeek V4.1 Flash Ultra-fast in 1.4 s |
 | Nexus with Claude Code | Build tasks ran through Nexus Auto, open and closed models: the web app's minimal restyle and the command line, reviewed and committed | The coding agent on the same router as the product |
 
@@ -115,56 +121,70 @@ The case set: 9 real files in 6 old formats, each with an open-source reference 
 plus 3 controls that must end in **cannot verify** ([cases/README.md](cases/README.md)). Every run below keeps one
 of the user's values back from the model: a reader is verified only if it reproduces that value too.
 
-![Files verified within the time budget: Ultra-fast reaches 5 of 9 files by 68 seconds; standard reaches 3 of 9 by
-104 seconds; one answer with no loop verifies 2](docs/results.png)
+![As shipped: 9 of 9 files verified, from 3 seconds for a dBase table to 113 seconds for a delta-coded HPLC run, and
+3 of 3 controls refused](docs/results.png)
 
-**Speed changes the outcome.** Same model weights (DeepSeek V4.1 Flash 1017), same prompts, same 3 minutes per
-file ([comparison](eval/results/compare-standard-ultrafast.md)):
+**As shipped, every file opens.** The app runs two independent attempts per file at different temperatures, on
+Ultra-fast, keeps the first verified reader, and writes the Kaitai Struct spec
+([product run](eval/results/readback.md)). 9 of 9 files verified, and 3 of 3 controls ended in cannot verify:
 
-| | Standard | Ultra-fast |
-|---|---|---|
-| Files verified | 3 of 9 | **5 of 9** |
-| Verified readers exact on every hidden value | 3 of 3 | 4 of 5 |
-| Controls ending in cannot verify | 3 of 3 | 3 of 3 |
-| Median output speed | 245 tokens/s | 1,324 tokens/s |
-| Model turns in the budget, all files | 332 | 708 |
-| ECG record (MIT-BIH format 212) | verified in 19 s | verified in 8 s |
-| 4-channel patch-clamp recording (ABF 1.8) | verified in 104 s | verified in 68 s |
-| FT-IR and Raman spectra (Galactic SPC) | not verified | verified in 40 s and 43 s |
+| File | Format | Verified in | Hidden values reproduced |
+|---|---|---|---|
+| Country table | dBase III | 3 s | 5,487 of 5,487 |
+| ECG record 100 | MIT-BIH format 212, no header | 10 s | 656,896 of 1,300,000 (lead MLII exact) |
+| GC run, 2019 | Agilent ChemStation (float, scaled) | 14 s | 20,394 of 20,394 |
+| FT-IR spectrum | Galactic SPC | 18 s | 3,552 of 3,552 |
+| Patch-clamp, 4 channels | Axon ABF 1.8 | 19 s | 160,000 of 160,000 |
+| Raman spectrum | Galactic SPC | 23 s | 7,264 of 7,264 |
+| Current-clamp ramp, 2 sweeps | Axon ABF 2.6 | 28 s | 40,000 of 40,000 |
+| HPLC run, 2006 | Agilent ChemStation (delta-coded) | 91 s | 2,702 of 2,702 |
+| HPLC run, 2018 | Agilent ChemStation (delta-coded) | 113 s | 8,400 of 8,400 |
+| Random bytes, truncated file, wrong file | controls | cannot verify, 3 of 3 | - |
+
+The three ChemStation readers also decode a second file of the same kind, which no model saw, with every value equal
+to the reference reader.
 
 **The loop is the product.** The same Ultra-fast model, given the same first view of each file and asked for one
 reader with no feedback, verifies 2 of 9 files ([baseline](eval/results/one-shot.md)).
 
-**The reader then works alone.** The ECG reader that Ultra-fast wrote in 8 seconds, from four values on a printout,
-decoded all **48 records of the MIT-BIH Arrhythmia Database: 62,400,000 of 62,400,000 samples equal to the
-reference reader, 93.6 MB in 73 s, with no model** ([folder decode](eval/results/folder-mitbih.md)).
+**Ultra-fast fits more fixes into the same minutes.** Same model weights (DeepSeek V4.1 Flash 1017), same prompts,
+one attempt per file, 3 minutes each ([comparison](eval/results/compare-standard-ultrafast.md)):
 
-**As shipped, two attempts race on each file.** The app runs two independent attempts per file at different
-temperatures, on Ultra-fast, and keeps the first verified reader; it then writes the Kaitai Struct spec
-([product run](eval/results/readback.md)). 6 of 9 files verified, and 3 of 3 controls ended in cannot verify:
+| | Standard | Ultra-fast |
+|---|---|---|
+| Model turns in the budget, all files | 142 | **660** |
+| Median output speed | 298 tokens/s | 1,476 tokens/s |
+| Files verified | 6 of 9 | **7 of 9** |
+| Verified readers exact on every hidden value | 6 of 6 | 4 of 7 |
+| Controls ending in cannot verify | 3 of 3 | 3 of 3 |
+| HPLC run, 2018 (delta-coded) | not verified (42 turns) | verified in 159 s, after 125 turns |
+| Patch-clamp, 4 channels (ABF 1.8) | not verified (17 turns) | verified in 107 s, after 69 turns |
 
-| File | Format | Verified in | Hidden values reproduced |
-|---|---|---|---|
-| Country table | dBase III | 2 s | 5,487 of 5,487 |
-| ECG record 100 | MIT-BIH format 212, no header | 9 s | 1,300,000 of 1,300,000 |
-| Patch-clamp, 4 channels | Axon ABF 1.8 | 16 s | 160,000 of 160,000 |
-| Raman spectrum | Galactic SPC | 18 s | 7,248 of 7,264 |
-| FT-IR spectrum | Galactic SPC | 22 s | 3,552 of 3,552 |
-| Current-clamp ramp, 2 sweeps | Axon ABF 2.6 | 25 s | 20,000 of 40,000 |
-| GC run, 2019 | Agilent ChemStation (float, scaled) | not verified | - |
-| HPLC runs, 2006 and 2018 | Agilent ChemStation (delta-compressed) | not verified | - |
-| Random bytes, truncated file, wrong file | controls | cannot verify, 3 of 3 | - |
+Files that need many cycles get them only at Ultra-fast speed. On the first measured round (18 Dec, before the
+delta-coding detector and the axis solver), the same comparison gave 5 files verified against 3
+([18 Dec comparison](eval/results/compare-standard-ultrafast-18dec.md)).
+
+**Blind.** With no file name and no hints, only the bytes and the user's values, one attempt per file: 6 of 9
+verified, including both delta-coded HPLC runs ([blind run](eval/results/blind.md)).
+
+**The reader then works alone.** The ECG reader from the demo's saved run, written in 13 seconds from four values on
+a printout, decoded all **48 records of the MIT-BIH Arrhythmia Database: 62,400,000 of 62,400,000 samples equal to
+the reference reader, 93.6 MB in 67 s, with no model** ([folder decode](eval/results/folder-mitbih.md)).
 
 **Verified means every value you gave, not every value in the file.** The hidden-value column scores each verified
 reader against the reference reader, on values nobody gave it. Where it falls short, the values given did not cover
-it: all five values for the ramp came from sweep 1, and the reader decodes sweep 1 exactly but not sweep 2; the
-Raman reader starts 8 points early. Give Readback values from every sweep and channel you care about, and keep a
-value near each end of a spectrum.
+it: all four ECG values came from lead MLII, and today's readers decode that lead exactly but not lead V5; one
+Ultra-fast dBase reader decoded every field but returned only three columns. Give Readback values from every channel and
+column you care about.
+
+The delta-coding detector and the axis solver were added on 19 Dec, after the first measured round showed the
+ChemStation files failing; they look for general patterns (step-coded samples, start and end pairs in a header), not
+for ChemStation. Every number above comes from the 19 Dec round.
 
 Reproduce: `python -m eval.run_eval --label ultrafast --model accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast --budget 180`
 (and `--label standard` with `accounts/fireworks/models/deepseek-v4p1-flash-1017`), then
-`python -m eval.compare standard ultrafast`. Every run's full transcript is in [`eval/runs/`](eval/runs) and is
-re-scored offline with `--rescore`.
+`python -m eval.compare standard ultrafast`; the product run adds `--lanes 2`. Every run's full transcript is in
+[`eval/runs/`](eval/runs) and is re-scored offline with `--rescore`.
 
 The case files are public research and archive files (sources and licences in [cases/README.md](cases/README.md)).
 Every number on this page comes from the runs saved in this repository.
@@ -192,7 +212,7 @@ python -m app.cli scan cases/files/chemstation-fid-2019/yellow.D_FID1A.ch
 python -m app.cli batch --reader reader.py --out decoded/ path/to/folder/*.ch
 ```
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 215 tests, in random order,
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest --cov`. 221 tests, in random order,
 with no network and no key; they cover 94 % of the decision core's lines and 86 % of its
 branches.
 
@@ -203,6 +223,8 @@ branches.
 | A value matches within half a unit of its last printed digit | [`app/checks.py`](app/checks.py) | [`tests/test_checks.py`](tests/test_checks.py) |
 | Readers cannot open files, use the network or start processes | [`app/sandbox_runner.py`](app/sandbox_runner.py) | [`tests/test_sandbox.py`](tests/test_sandbox.py) |
 | A reader that carries the user's values, or a long opaque constant, is refused | [`app/checks.py`](app/checks.py) | [`tests/test_checks.py`](tests/test_checks.py), [`tests/test_agent.py`](tests/test_agent.py) |
+| Delta-coded samples are found byte by byte, and random bytes or plain samples are not taken for them | [`app/bytescan.py`](app/bytescan.py) | [`tests/test_axis.py`](tests/test_axis.py) |
+| The axis and scale hint comes only from numbers the header stores, and stays silent when none fit | [`app/axis.py`](app/axis.py) | [`tests/test_axis.py`](tests/test_axis.py) |
 | The `.ksy` is compiled with the official Kaitai compiler and checked on the file | [`app/ksy.py`](app/ksy.py) | [`tests/test_agent.py`](tests/test_agent.py) |
 | The saved reader decodes other files with no model | [`app/cli.py`](app/cli.py), [`app/export.py`](app/export.py) | [`tests/test_cli.py`](tests/test_cli.py), [`tests/test_export.py`](tests/test_export.py) |
 

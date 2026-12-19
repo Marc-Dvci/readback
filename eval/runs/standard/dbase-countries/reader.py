@@ -4,48 +4,43 @@ def read(data: bytes) -> dict:
     nrec = struct.unpack_from("<I", data, 4)[0]
     hlen = struct.unpack_from("<H", data, 8)[0]
     rlen = struct.unpack_from("<H", data, 10)[0]
-
-    fields = []
     off = 32
-    while off < hlen and data[off] != 0x0D:
+    fields = []
+    while off < len(data) and data[off] != 0x0D:
         name = data[off:off+11].split(b'\x00')[0].decode('latin1')
-        ftype = chr(data[off+11])
+        typ = chr(data[off+11])
         flen = data[off+16]
         fdec = data[off+17]
-        fields.append((name, ftype, flen, fdec))
+        fields.append((name, typ, flen, fdec))
         off += 32
+    # field positions within a record (byte 0 is deletion flag)
+    pos = 1
+    fmap = {}
+    for name, typ, flen, fdec in fields:
+        fmap[name] = (pos, flen, fdec, typ)
+        pos += flen
 
-    def parse(raw, ftype, fdec):
+    def get(rec, name):
+        p, l, d, t = fmap[name]
+        raw = rec[p:p+l]
+        if t == 'C':
+            return raw.decode('latin1').rstrip('\x00 ').strip()
         s = raw.decode('latin1').strip()
-        if ftype in ('N', 'F'):
-            if s == '':
-                return None
-            try:
-                if fdec > 0:
-                    return float(s)
-                return int(s)
-            except ValueError:
-                return s
-        return s
+        if not s:
+            return None
+        try:
+            return float(s) if d else int(s)
+        except ValueError:
+            return s
 
+    cols = [f[0] for f in fields]
     rows = []
-    pos = hlen
-    for _ in range(nrec):
-        if pos + rlen > len(data):
-            break
-        rec = data[pos:pos+rlen]
-        pos += rlen
-        if rec[:1] == b'*':
+    for i in range(nrec):
+        start = hlen + i * rlen
+        rec = data[start:start+rlen]
+        if not rec or rec[0:1] == b'*':
             continue
-        vals = {}
-        p = 1
-        for name, ftype, flen, fdec in fields:
-            vals[name] = parse(rec[p:p+flen], ftype, fdec)
-            p += flen
-        rows.append(vals)
-
-    columns = [f[0] for f in fields]
-    table_rows = [[r[c] for c in columns] for r in rows]
+        rows.append([get(rec, c) for c in cols])
 
     return {
         "fields": {
@@ -54,8 +49,6 @@ def read(data: bytes) -> dict:
             "record_length": rlen,
             "field_count": len(fields),
         },
-        "tables": {
-            "countries": {"columns": columns, "rows": table_rows},
-        },
-        "spans": [[0, hlen, "header"], [hlen, len(data), "records"]],
+        "tables": {"records": {"columns": cols, "rows": rows}},
+        "spans": [[0, hlen, "header"], [hlen, hlen + nrec*rlen, "records"]],
     }

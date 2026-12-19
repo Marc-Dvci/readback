@@ -1,26 +1,19 @@
 import struct
 
 def read(data: bytes) -> dict:
-    fnpts = struct.unpack_from("<I", data, 4)[0]
-    ffirst = struct.unpack_from("<d", data, 8)[0]
-    flast = struct.unpack_from("<d", data, 16)[0]
-    step = (flast - ffirst) / (fnpts - 1) if fnpts > 1 else 0.0
-    div = struct.unpack_from("<H", data, 0x1b)[0] or 256
+    count = struct.unpack_from("<I", data, 4)[0]
+    a = struct.unpack_from("<I", data, 0x1c)[0]
+    b = struct.unpack_from("<I", data, 0x20)[0]
+    x_start = a / 10.0
+    x_end = b / 1e6
+    step = (x_end - x_start) / (count - 1) if count > 1 else 0.0
     rows = []
-    for i in range(fnpts):
-        off = 0x222 + 4 * i
-        if off + 2 > len(data):
-            break
-        raw = struct.unpack_from("<h", data, off)[0]
-        rows.append([ffirst + step * i, raw * 100.0 / (div * 100.0)])
-    fields = {"npts": fnpts, "first": ffirst, "last": flast, "step": step, "divisor": div}
-    for line in data[0x1de0:].decode("latin-1", "replace").split("\r\n"):
-        line = line.strip()
-        if "=" in line:
-            k, v = line.split("=", 1)
-            fields[k.strip()] = v.strip()
+    for i in range(count):
+        v = struct.unpack_from("<i", data, 0x220 + i * 4)[0] / 1.6e7
+        rows.append([x_start + i * step, v])
     return {
-        "fields": fields,
-        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "transmittance_pct"], "rows": rows}},
-        "spans": [[0, 0x200, "header"], [0x222, 0x222 + 4 * fnpts, "samples"], [0x1de0, len(data), "log"]],
+        "fields": {"count": count, "x_start": x_start, "x_end": x_end,
+                   "title": data[0x58:0x6e].split(b"\x00")[0].decode("latin1")},
+        "tables": {"spectrum": {"columns": ["wavenumber_cm-1", "transmittance"], "rows": rows}},
+        "spans": [[0, 0x200, "header"], [0x200, 0x1de0, "samples"], [0x1e20, len(data), "text"]],
     }

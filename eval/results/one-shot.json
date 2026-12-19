@@ -3,8 +3,8 @@
     "model": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast",
     "budget_s": 180.0,
     "cases": 9,
-    "finished": "2026-12-18T21:54:43+00:00",
-    "wall_seconds": 20
+    "finished": "2026-12-19T10:06:36+00:00",
+    "wall_seconds": 23
   },
   "rows": [
     {
@@ -13,22 +13,22 @@
       "verified": false,
       "correct": false,
       "checks": "3/6",
-      "seconds": 7.72,
-      "model_seconds": 6.22,
+      "seconds": 7.7,
+      "model_seconds": 6.46,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 5028,
+      "completion_tokens": 4820,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 902.0,
+      "tokens_per_second": 818.1,
       "hidden": {
         "values": 2702,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 1,
+        "fraction": 0.00037,
         "series": [
           {
             "name": "time_min",
@@ -39,15 +39,15 @@
           {
             "name": "signal",
             "values": 1351,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           }
         ]
       },
       "sibling": {
         "values": 2702,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 1,
+        "fraction": 0.00037,
         "series": [
           {
             "name": "time_min",
@@ -58,8 +58,8 @@
           {
             "name": "signal",
             "values": 1351,
-            "matched": 0,
-            "column": ""
+            "matched": 1,
+            "column": "signal.time_min"
           }
         ]
       },
@@ -71,18 +71,18 @@
       "verified": false,
       "correct": false,
       "checks": "2/5",
-      "seconds": 7.48,
-      "model_seconds": 6.09,
+      "seconds": 8.33,
+      "model_seconds": 7.15,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 5207,
+      "completion_tokens": 4950,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 960.2,
+      "tokens_per_second": 760.5,
       "hidden": {
         "values": 8400,
         "matched": 1,
@@ -98,7 +98,7 @@
             "name": "signal",
             "values": 4200,
             "matched": 1,
-            "column": "signal.value"
+            "column": "signal.time_min"
           }
         ]
       },
@@ -128,54 +128,54 @@
       "expect": "verified",
       "verified": false,
       "correct": false,
-      "checks": "3/5",
-      "seconds": 6.76,
-      "model_seconds": 5.53,
+      "checks": "2/5",
+      "seconds": 7.47,
+      "model_seconds": 6.42,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 4582,
+      "completion_tokens": 4825,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 934.7,
+      "tokens_per_second": 834.5,
       "hidden": {
         "values": 20394,
-        "matched": 5,
-        "fraction": 0.000245,
+        "matched": 11,
+        "fraction": 0.000539,
         "series": [
           {
             "name": "time_min",
             "values": 10197,
-            "matched": 1,
-            "column": "signal.time_min"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "signal",
             "values": 10197,
-            "matched": 4,
+            "matched": 11,
             "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 18000,
-        "matched": 8,
-        "fraction": 0.000444,
+        "matched": 1,
+        "fraction": 5.6e-05,
         "series": [
           {
             "name": "time_min",
             "values": 9000,
-            "matched": 1,
-            "column": "signal.time_min"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "signal",
             "values": 9000,
-            "matched": 7,
-            "column": "signal.time_min"
+            "matched": 1,
+            "column": "signal.value"
           }
         ]
       },
@@ -186,38 +186,83 @@
       "expect": "verified",
       "verified": false,
       "correct": false,
-      "checks": "0/5",
-      "seconds": 8.17,
-      "model_seconds": 7.15,
+      "checks": "1/5",
+      "seconds": 7.35,
+      "model_seconds": 6.55,
       "turns": 1,
-      "attempts": 0,
-      "completion_tokens": 8001,
+      "attempts": 1,
+      "completion_tokens": 5052,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 1229.4
+      "tokens_per_second": 842.1,
+      "hidden": {
+        "values": 160000,
+        "matched": 7,
+        "fraction": 4.4e-05,
+        "series": [
+          {
+            "name": "ch0",
+            "values": 40000,
+            "matched": 0,
+            "column": ""
+          },
+          {
+            "name": "ch1",
+            "values": 40000,
+            "matched": 6,
+            "column": "signal.time_s"
+          },
+          {
+            "name": "ch2",
+            "values": 40000,
+            "matched": 0,
+            "column": ""
+          },
+          {
+            "name": "ch3",
+            "values": 40000,
+            "matched": 1,
+            "column": "signal.time_s"
+          }
+        ]
+      },
+      "sibling": {
+        "values": 120000,
+        "matched": 0,
+        "fraction": 0.0,
+        "series": [
+          {
+            "name": "ch0",
+            "values": 120000,
+            "matched": 0,
+            "column": ""
+          }
+        ]
+      },
+      "sibling_error": ""
     },
     {
       "case": "abf2-ramp",
       "expect": "verified",
       "verified": false,
       "correct": false,
-      "checks": "0/5",
-      "seconds": 5.85,
-      "model_seconds": 5.68,
+      "checks": "1/5",
+      "seconds": 7.14,
+      "model_seconds": 6.94,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 4880,
+      "completion_tokens": 5329,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 941.4,
+      "tokens_per_second": 827.4,
       "hidden": {
         "values": 40000,
         "matched": 0,
@@ -252,53 +297,53 @@
       "verified": true,
       "correct": true,
       "checks": "4/4",
-      "seconds": 7.64,
-      "model_seconds": 5.75,
+      "seconds": 8.49,
+      "model_seconds": 7.32,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 4414,
+      "completion_tokens": 4540,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
-      "seconds_to_verified": 7.64,
-      "tokens_per_second": 836.9,
+      "seconds_to_verified": 8.49,
+      "tokens_per_second": 680.1,
       "hidden": {
         "values": 1300000,
-        "matched": 1300000,
-        "fraction": 1.0,
+        "matched": 656896,
+        "fraction": 0.505305,
         "series": [
           {
             "name": "lead0",
             "values": 650000,
             "matched": 650000,
-            "column": "ecg.MLII_mV"
+            "column": "MLII.value_mv"
           },
           {
             "name": "lead1",
             "values": 650000,
-            "matched": 650000,
-            "column": "ecg.V5_mV"
+            "matched": 6896,
+            "column": "MLII.value_mv"
           }
         ]
       },
       "sibling": {
         "values": 1300000,
-        "matched": 1300000,
-        "fraction": 1.0,
+        "matched": 651907,
+        "fraction": 0.501467,
         "series": [
           {
             "name": "lead0",
             "values": 650000,
             "matched": 650000,
-            "column": "ecg.MLII_mV"
+            "column": "MLII.value_mv"
           },
           {
             "name": "lead1",
             "values": 650000,
-            "matched": 650000,
-            "column": "ecg.V5_mV"
+            "matched": 1907,
+            "column": "MLII.value_mv"
           }
         ]
       },
@@ -310,22 +355,22 @@
       "verified": false,
       "correct": false,
       "checks": "1/4",
-      "seconds": 6.05,
-      "model_seconds": 5.85,
+      "seconds": 6.73,
+      "model_seconds": 6.6,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 4462,
+      "completion_tokens": 4491,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 837.8,
+      "tokens_per_second": 742.1,
       "hidden": {
         "values": 3552,
-        "matched": 1777,
-        "fraction": 0.500282,
+        "matched": 1776,
+        "fraction": 0.5,
         "series": [
           {
             "name": "x",
@@ -336,15 +381,15 @@
           {
             "name": "y",
             "values": 1776,
-            "matched": 1,
-            "column": "spectrum.transmittance_pct"
+            "matched": 0,
+            "column": ""
           }
         ]
       },
       "sibling": {
         "values": 262,
-        "matched": 139,
-        "fraction": 0.530534,
+        "matched": 144,
+        "fraction": 0.549618,
         "series": [
           {
             "name": "x",
@@ -355,8 +400,8 @@
           {
             "name": "y",
             "values": 131,
-            "matched": 8,
-            "column": "spectrum.transmittance_pct"
+            "matched": 13,
+            "column": "spectrum.transmittance"
           }
         ]
       },
@@ -367,19 +412,19 @@
       "expect": "verified",
       "verified": false,
       "correct": false,
-      "checks": "1/4",
-      "seconds": 6.3,
-      "model_seconds": 6.09,
+      "checks": "0/4",
+      "seconds": 6.47,
+      "model_seconds": 6.47,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 4753,
+      "completion_tokens": 4831,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
       "seconds_to_verified": null,
-      "tokens_per_second": 861.2,
+      "tokens_per_second": 811.1,
       "hidden": {
         "values": 7264,
         "matched": 0,
@@ -401,8 +446,8 @@
       },
       "sibling": {
         "values": 302,
-        "matched": 2,
-        "fraction": 0.006623,
+        "matched": 0,
+        "fraction": 0.0,
         "series": [
           {
             "name": "x",
@@ -413,12 +458,12 @@
           {
             "name": "y",
             "values": 151,
-            "matched": 2,
-            "column": "spectrum.intensity"
+            "matched": 0,
+            "column": ""
           }
         ]
       },
-      "sibling_error": ""
+      "sibling_error": "SyntaxError: closing parenthesis ')' does not match opening parenthesis '[' (line 19)"
     },
     {
       "case": "dbase-countries",
@@ -426,18 +471,18 @@
       "verified": true,
       "correct": true,
       "checks": "3/3",
-      "seconds": 3.17,
-      "model_seconds": 2.86,
+      "seconds": 6.38,
+      "model_seconds": 6.25,
       "turns": 1,
       "attempts": 1,
-      "completion_tokens": 3207,
+      "completion_tokens": 5213,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 1
       },
       "model": "one-shot",
       "reason": "one answer",
-      "seconds_to_verified": 3.17,
-      "tokens_per_second": 1392.5,
+      "seconds_to_verified": 6.38,
+      "tokens_per_second": 923.1,
       "hidden": {
         "values": 5487,
         "matched": 5487,
@@ -513,7 +558,7 @@
             "name": "POP_EST",
             "values": 177,
             "matched": 177,
-            "column": "records.POP_EST"
+            "column": "countries.population"
           },
           {
             "name": "POP_RANK",

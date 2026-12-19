@@ -1,39 +1,41 @@
 import struct
 
 def read(data: bytes) -> dict:
-    sig = data[0:4]
-    version = struct.unpack_from("<f", data, 4)[0]
-    nch = struct.unpack_from("<h", data, 0x78)[0]
+    f = {}
+    f["file_version"] = round(struct.unpack_from("<f", data, 4)[0], 4)
+    f["operation_mode"] = struct.unpack_from("<h", data, 8)[0]
+    f["num_sweeps"] = struct.unpack_from("<i", data, 0x10)[0]
+    f["num_channels"] = struct.unpack_from("<h", data, 0x78)[0]
     interval_us = struct.unpack_from("<f", data, 0x7a)[0]
-    adc_range = struct.unpack_from("<f", data, 0x82)[0]
-    total = struct.unpack_from("<i", data, 0x0a)[0]
-    nepi = struct.unpack_from("<i", data, 0x10)[0]
-    data_ptr = struct.unpack_from("<i", data, 0x28)[0] * 512
-    # scale: pA per count
-    scale = adc_range / 10240.0
-    per_ch = total // nch
-    per_sweep = per_ch // nepi
-    dt = interval_us * nch * 1e-6  # seconds per sample per channel
-    rate_hz = 1.0 / dt
+    f["sample_interval_us"] = interval_us
+    nch = f["num_channels"]
+    f["sample_rate_hz"] = round(1e6 / interval_us / nch, 4) if interval_us else 0.0
+    f["adc_range"] = 10.0
+    f["adc_resolution"] = 32768
+
+    nsweeps = f["num_sweeps"]
+    dptr = 0x1800
+    total_samples = (len(data) - dptr) // 2
+    per_chan = total_samples // nch
+    per_sweep = per_chan // nsweeps if nsweeps else per_chan
+
+    scale = f["adc_range"] / f["adc_resolution"]
+    dt = interval_us * nch / 1e6
+
     rows = []
-    for s in range(nepi):
+    for s in range(nsweeps):
         for i in range(per_sweep):
-            gi = s * per_sweep + i
-            off = data_ptr + gi * nch * 2
-            vals = struct.unpack_from("<%dh" % nch, data, off)
             t = i * dt
-            rows.append([s + 1, t] + [v * scale for v in vals])
-    cols = ["sweep", "time_s"] + ["ch%d_pA" % c for c in range(nch)]
+            base = dptr + ((s * per_sweep + i) * nch) * 2
+            vals = struct.unpack_from("<%dh" % nch, data, base)
+            row = [round(t, 6)]
+            for c in range(nch):
+                row.append(round(vals[c] * scale, 6))
+            rows.append(row)
+
+    cols = ["time_s"] + ["ch%d_pA" % c for c in range(nch)]
     return {
-        "fields": {
-            "signature": sig.decode("ascii", "replace"),
-            "version": version,
-            "n_channels": nch,
-            "sample_rate_hz": rate_hz,
-            "sweeps": nepi,
-            "adc_range": adc_range,
-            "scale_pA_per_count": scale,
-        },
+        "fields": f,
         "tables": {"signal": {"columns": cols, "rows": rows}},
-        "spans": [[0, data_ptr, "header"], [data_ptr, len(data), "samples"]],
+        "spans": [[0, dptr, "header"], [dptr, len(data), "samples"]],
     }

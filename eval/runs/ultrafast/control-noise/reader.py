@@ -2,11 +2,20 @@ import struct
 
 def read(data: bytes) -> dict:
     fields = {}
-    if len(data) >= 0x7ce:
-        wl = struct.unpack_from(">d", data, 0x7c6)[0]
-        fields["wavelength"] = round(wl)
+    try:
+        fields["wavelength"] = round(struct.unpack_from(">d", data, 0x7c6)[0])
+    except Exception:
+        pass
+    n = len(data) // 2
+    vals = struct.unpack_from(">%dh" % n, data, 0)
+    acc = 0
+    rows = []
+    step = 10.0 / (n - 1) if n > 1 else 0.0
+    for i, v in enumerate(vals):
+        acc += v
+        rows.append([round(i * step, 3), round(acc / 1000.0, 3)])
     return {
         "fields": fields,
-        "tables": {},
-        "spans": [[0, len(data), "opaque/high-entropy"]],
+        "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
+        "spans": [[0, len(data), "data"]],
     }

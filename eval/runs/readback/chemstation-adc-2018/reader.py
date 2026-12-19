@@ -1,48 +1,29 @@
 import struct
 
 def read(data: bytes) -> dict:
-    fields = {}
-    tables = {}
-
-    # Text fields: length-prefixed UTF16LE strings
-    def get_text(off):
-        n = data[off]
-        return data[off+1:off+1+2*n].decode('utf-16-le', errors='replace')
-
-    # Known text positions (from structure: <len byte><utf16le>)
-    for name, off in (("method", 0xa0e), ("date", 0x957), ("instrument", 0x9bc),
-                      ("version", 0x146), ("unit", 0x104c), ("detector", 0x1075)):
-        try:
-            t = get_text(off)
-            if t:
-                fields[name] = t
-        except Exception:
-            pass
-
-    # Signal: int8 deltas from 0x1800, cumulative sum
-    start = 0x1800
-    raw = data[start:]
-    acc = 0
-    cum = []
-    for b in raw:
-        v = b if b < 128 else b - 256
-        acc += v
-        cum.append(acc)
-
-    n = len(cum)
-    # Time axis: 14 min total (from method name); fall back to 14.0
-    total_min = 14.0
+    max_raw = struct.unpack_from(">i", data, 0x122)[0]
+    min_raw = struct.unpack_from(">i", data, 0x126)[0]
+    t_start = struct.unpack_from(">i", data, 0x11a)[0] / 60000.0
+    t_end = struct.unpack_from(">i", data, 0x11e)[0] / 60000.0
+    scale = struct.unpack_from(">d", data, 0x127c)[0]
+    pos = 0x1800; prev = 0; vals = []
+    while pos + 2 <= len(data):
+        cnt = data[pos+1]; pos += 2
+        for _ in range(cnt):
+            if pos + 2 > len(data): break
+            s = struct.unpack_from(">h", data, pos)[0]; pos += 2
+            if s == -32768:
+                prev = struct.unpack_from(">i", data, pos)[0]; pos += 4
+            else:
+                prev += s
+            vals.append(prev)
+    n = len(vals)
     rows = []
-    for i, c in enumerate(cum):
-        t = total_min * i / (n - 1) if n > 1 else 0.0
-        rows.append([t, float(c)])
-
-    tables["signal"] = {"columns": ["time_min", "value"], "rows": rows}
-    fields["n_samples"] = n
-    fields["total_min"] = total_min
-
-    return {
-        "fields": fields,
-        "tables": tables,
-        "spans": [[0, 0x1800, "header"], [0x1800, len(data), "int8_delta_samples"]],
-    }
+    for i in range(n):
+        x = t_start + i*(t_end-t_start)/(n-1)
+        rows.append([x, vals[i]*scale])
+    method = data[0xa0f:0xa0f+50].decode("utf-16le","ignore").split("\x00")[0]
+    date = data[0x958:0x958+40].decode("utf-16le","ignore").split("\x00")[0]
+    return {"fields":{"method":method,"date":date,"max_raw":max_raw,"min_raw":min_raw,"scale":scale},
+            "tables":{"signal":{"columns":["time_min","value"],"rows":rows}},
+            "spans":[[0,0x1800,"header"],[0x1800,pos,"delta"]]}

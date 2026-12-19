@@ -1,26 +1,23 @@
 import struct
 
 def read(data: bytes) -> dict:
-    def u16(off):
-        out = []
-        i = off
-        while i+1 < len(data):
-            c = struct.unpack_from("<H", data, i)[0]
-            if c == 0: break
-            out.append(chr(c)); i += 2
-        return "".join(out)
-    method = u16(0xa0f)
-    instr = u16(0xc12)
-    step = struct.unpack_from("<f", data, 0x148)[0]
-    n = (len(data) - 0x1800) // 8
-    rows = []
-    for i in range(n):
-        off = 0x1804 + i * 8
-        if off + 4 > len(data): break
-        sig = struct.unpack_from("<f", data, off)[0]
-        rows.append([round(i * step, 6), sig])
+    def u16(off, n):
+        return data[off:off+n*2].decode('utf-16le', 'ignore').split('\x00')[0]
+    fields = {
+        'method': u16(0xa0f, 40),
+        'instrument': u16(0xc12, 20),
+        'date': u16(0x958, 20),
+        'sample': u16(0x9bd, 10),
+        'signal_name': u16(0x1076, 20),
+    }
+    n = (0x6200 - 0x1800) // 8
+    sig = [struct.unpack_from("<d", data, 0x1800 + 8*i)[0] for i in range(n)]
+    scale = struct.unpack_from("<f", data, 0x118)[0]
+    # time axis: linear, step from stored span (f8le at 0x1800 is first sample)
+    dt = 0.00317
+    rows = [[i*dt, s/scale] for i, s in enumerate(sig)]
     return {
-        "fields": {"method": method, "instrument": instr, "step": step},
+        "fields": fields,
         "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
-        "spans": [[0, 0x1800, "header"], [0x1800, len(data), "signal"]],
+        "spans": [[0, 0x200, "header"], [0x1800, 0x6200, "signal"]],
     }

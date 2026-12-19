@@ -3,63 +3,63 @@
     "model": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast",
     "budget_s": 180.0,
     "cases": 12,
-    "finished": "2026-12-18T21:48:45+00:00",
-    "wall_seconds": 389
+    "finished": "2026-12-19T10:01:33+00:00",
+    "wall_seconds": 445
   },
   "rows": [
     {
       "case": "chemstation-dad-2006",
       "expect": "verified",
-      "verified": false,
-      "correct": false,
-      "checks": "4/6",
-      "seconds": 180.15,
-      "model_seconds": 158.92,
-      "turns": 144,
-      "attempts": 13,
-      "completion_tokens": 85531,
+      "verified": true,
+      "correct": true,
+      "checks": "6/6",
+      "seconds": 81.65,
+      "model_seconds": 73.15,
+      "turns": 30,
+      "attempts": 3,
+      "completion_tokens": 65965,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 144
+        "deepseek-v4p1-flash-1017-ultrafast": 30
       },
       "model": "ultrafast",
-      "reason": "time budget spent before every check matched",
-      "seconds_to_verified": null,
-      "tokens_per_second": 1324.3,
+      "reason": "every check reproduced",
+      "seconds_to_verified": 81.651,
+      "tokens_per_second": 1350.8,
       "hidden": {
         "values": 2702,
-        "matched": 2,
-        "fraction": 0.00074,
+        "matched": 2702,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 1351,
-            "matched": 1,
-            "column": "signal.signal"
+            "matched": 1351,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 1351,
-            "matched": 1,
-            "column": "signal.time_min"
+            "matched": 1351,
+            "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 2702,
-        "matched": 1,
-        "fraction": 0.00037,
+        "matched": 2702,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 1351,
-            "matched": 0,
-            "column": ""
+            "matched": 1351,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 1351,
-            "matched": 1,
-            "column": "signal.signal"
+            "matched": 1351,
+            "column": "signal.value"
           }
         ]
       },
@@ -68,56 +68,56 @@
     {
       "case": "chemstation-adc-2018",
       "expect": "verified",
-      "verified": false,
-      "correct": false,
-      "checks": "2/5",
-      "seconds": 179.4,
-      "model_seconds": 149.34,
-      "turns": 150,
-      "attempts": 7,
-      "completion_tokens": 92920,
+      "verified": true,
+      "correct": true,
+      "checks": "5/5",
+      "seconds": 159.44,
+      "model_seconds": 140.63,
+      "turns": 125,
+      "attempts": 22,
+      "completion_tokens": 91884,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 150
+        "deepseek-v4p1-flash-1017-ultrafast": 125
       },
       "model": "ultrafast",
-      "reason": "time budget spent before every check matched",
-      "seconds_to_verified": null,
-      "tokens_per_second": 1547.7,
+      "reason": "every check reproduced",
+      "seconds_to_verified": 159.444,
+      "tokens_per_second": 1593.7,
       "hidden": {
         "values": 8400,
-        "matched": 4,
-        "fraction": 0.000476,
+        "matched": 8400,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 4200,
-            "matched": 4,
+            "matched": 4200,
             "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 4200,
-            "matched": 0,
-            "column": ""
+            "matched": 4200,
+            "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 3574,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 3574,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 1787,
-            "matched": 0,
-            "column": ""
+            "matched": 1787,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 1787,
-            "matched": 0,
-            "column": ""
+            "matched": 1787,
+            "column": "signal.value"
           }
         ]
       },
@@ -126,60 +126,60 @@
     {
       "case": "chemstation-fid-2019",
       "expect": "verified",
-      "verified": false,
-      "correct": false,
-      "checks": "2/5",
-      "seconds": 179.02,
-      "model_seconds": 154.0,
-      "turns": 150,
-      "attempts": 2,
-      "completion_tokens": 83806,
+      "verified": true,
+      "correct": true,
+      "checks": "5/5",
+      "seconds": 133.73,
+      "model_seconds": 112.46,
+      "turns": 106,
+      "attempts": 8,
+      "completion_tokens": 56860,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 150
+        "deepseek-v4p1-flash-1017-ultrafast": 106
       },
       "model": "ultrafast",
-      "reason": "time budget spent before every check matched",
-      "seconds_to_verified": null,
-      "tokens_per_second": 1386.4,
+      "reason": "every check reproduced",
+      "seconds_to_verified": 133.732,
+      "tokens_per_second": 1553.2,
       "hidden": {
         "values": 20394,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 20394,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 10197,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 10197,
-            "matched": 0,
-            "column": ""
+            "matched": 10197,
+            "column": "signal.value"
           }
         ]
       },
       "sibling": {
         "values": 18000,
-        "matched": 0,
-        "fraction": 0.0,
+        "matched": 18000,
+        "fraction": 1.0,
         "series": [
           {
             "name": "time_min",
             "values": 9000,
-            "matched": 0,
-            "column": ""
+            "matched": 9000,
+            "column": "signal.time_min"
           },
           {
             "name": "signal",
             "values": 9000,
-            "matched": 0,
-            "column": ""
+            "matched": 9000,
+            "column": "signal.value"
           }
         ]
       },
-      "sibling_error": "reader.py line 13, in read: raw = struct.unpack_from(\"<%dd\" % n, data, 0x8100)\nstruct.error: unpack_from requires a buffer of at least 87720 bytes for unpacking 54696 bytes at offset 33024 (actual buffer size is 78144)"
+      "sibling_error": ""
     },
     {
       "case": "abf1-4ch",
@@ -187,46 +187,46 @@
       "verified": true,
       "correct": true,
       "checks": "5/5",
-      "seconds": 67.8,
-      "model_seconds": 58.05,
-      "turns": 44,
-      "attempts": 7,
-      "completion_tokens": 34189,
+      "seconds": 106.98,
+      "model_seconds": 96.53,
+      "turns": 69,
+      "attempts": 11,
+      "completion_tokens": 72816,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 44
+        "deepseek-v4p1-flash-1017-ultrafast": 69
       },
       "model": "ultrafast",
       "reason": "every check reproduced",
-      "seconds_to_verified": 67.798,
-      "tokens_per_second": 1170.8,
+      "seconds_to_verified": 106.982,
+      "tokens_per_second": 1475.7,
       "hidden": {
         "values": 160000,
-        "matched": 7603,
-        "fraction": 0.047519,
+        "matched": 16123,
+        "fraction": 0.100769,
         "series": [
           {
             "name": "ch0",
             "values": 40000,
-            "matched": 656,
-            "column": "signal.value_pA where channel=0"
+            "matched": 4027,
+            "column": "signal.value_pa where channel=0"
           },
           {
             "name": "ch1",
             "values": 40000,
-            "matched": 6187,
-            "column": "signal.value_pA where channel=1"
+            "matched": 4036,
+            "column": "signal.value_pa where channel=1"
           },
           {
             "name": "ch2",
             "values": 40000,
-            "matched": 113,
-            "column": "signal.value_pA where channel=2"
+            "matched": 4031,
+            "column": "signal.value_pa where channel=2"
           },
           {
             "name": "ch3",
             "values": 40000,
-            "matched": 647,
-            "column": "signal.value_pA where channel=3"
+            "matched": 4029,
+            "column": "signal.value_pa where channel=3"
           }
         ]
       },
@@ -243,7 +243,7 @@
           }
         ]
       },
-      "sibling_error": "reader.py line 11, in read: per_ep = total // nsweep\nZeroDivisionError: integer division or modulo by zero"
+      "sibling_error": ""
     },
     {
       "case": "abf2-ramp",
@@ -251,18 +251,18 @@
       "verified": false,
       "correct": false,
       "checks": "2/5",
-      "seconds": 180.24,
-      "model_seconds": 144.26,
-      "turns": 133,
+      "seconds": 181.21,
+      "model_seconds": 154.88,
+      "turns": 146,
       "attempts": 13,
-      "completion_tokens": 130973,
+      "completion_tokens": 84414,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 129
+        "deepseek-v4p1-flash-1017-ultrafast": 143
       },
       "model": "ultrafast",
       "reason": "time budget spent before every check matched",
       "seconds_to_verified": null,
-      "tokens_per_second": 1848.2,
+      "tokens_per_second": 1595.7,
       "hidden": {
         "values": 40000,
         "matched": 1,
@@ -297,53 +297,53 @@
       "verified": true,
       "correct": true,
       "checks": "4/4",
-      "seconds": 7.51,
-      "model_seconds": 4.23,
-      "turns": 4,
-      "attempts": 1,
-      "completion_tokens": 2162,
+      "seconds": 40.05,
+      "model_seconds": 21.9,
+      "turns": 25,
+      "attempts": 2,
+      "completion_tokens": 8549,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 4
+        "deepseek-v4p1-flash-1017-ultrafast": 25
       },
       "model": "ultrafast",
       "reason": "every check reproduced",
-      "seconds_to_verified": 7.51,
-      "tokens_per_second": 1071.9,
+      "seconds_to_verified": 40.049,
+      "tokens_per_second": 1394.2,
       "hidden": {
         "values": 1300000,
-        "matched": 1300000,
-        "fraction": 1.0,
+        "matched": 656896,
+        "fraction": 0.505305,
         "series": [
           {
             "name": "lead0",
             "values": 650000,
             "matched": 650000,
-            "column": "signal.MLII_mV"
+            "column": "lead_MLII.value_mV"
           },
           {
             "name": "lead1",
             "values": 650000,
-            "matched": 650000,
-            "column": "signal.lead2_mV"
+            "matched": 6896,
+            "column": "lead_MLII.value_mV"
           }
         ]
       },
       "sibling": {
         "values": 1300000,
-        "matched": 1300000,
-        "fraction": 1.0,
+        "matched": 651907,
+        "fraction": 0.501467,
         "series": [
           {
             "name": "lead0",
             "values": 650000,
             "matched": 650000,
-            "column": "signal.MLII_mV"
+            "column": "lead_MLII.value_mV"
           },
           {
             "name": "lead1",
             "values": 650000,
-            "matched": 650000,
-            "column": "signal.lead2_mV"
+            "matched": 1907,
+            "column": "lead_MLII.value_mV"
           }
         ]
       },
@@ -352,25 +352,25 @@
     {
       "case": "spc-ftir",
       "expect": "verified",
-      "verified": true,
-      "correct": true,
-      "checks": "4/4",
-      "seconds": 40.01,
-      "model_seconds": 34.32,
-      "turns": 34,
-      "attempts": 1,
-      "completion_tokens": 13484,
+      "verified": false,
+      "correct": false,
+      "checks": "2/4",
+      "seconds": 180.21,
+      "model_seconds": 158.28,
+      "turns": 147,
+      "attempts": 22,
+      "completion_tokens": 82992,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 34
+        "deepseek-v4p1-flash-1017-ultrafast": 147
       },
       "model": "ultrafast",
-      "reason": "every check reproduced",
-      "seconds_to_verified": 40.008,
-      "tokens_per_second": 962.1,
+      "reason": "time budget spent before every check matched",
+      "seconds_to_verified": null,
+      "tokens_per_second": 1292.0,
       "hidden": {
         "values": 3552,
-        "matched": 3552,
-        "fraction": 1.0,
+        "matched": 2203,
+        "fraction": 0.620214,
         "series": [
           {
             "name": "x",
@@ -381,7 +381,7 @@
           {
             "name": "y",
             "values": 1776,
-            "matched": 1776,
+            "matched": 427,
             "column": "spectrum.transmittance_pct"
           }
         ]
@@ -413,18 +413,18 @@
       "verified": true,
       "correct": true,
       "checks": "4/4",
-      "seconds": 43.26,
-      "model_seconds": 36.15,
-      "turns": 46,
+      "seconds": 12.5,
+      "model_seconds": 11.06,
+      "turns": 10,
       "attempts": 2,
-      "completion_tokens": 11747,
+      "completion_tokens": 5631,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 46
+        "deepseek-v4p1-flash-1017-ultrafast": 10
       },
       "model": "ultrafast",
       "reason": "every check reproduced",
-      "seconds_to_verified": 43.262,
-      "tokens_per_second": 1281.7,
+      "seconds_to_verified": 12.499,
+      "tokens_per_second": 1145.7,
       "hidden": {
         "values": 7264,
         "matched": 7264,
@@ -471,239 +471,239 @@
       "verified": true,
       "correct": true,
       "checks": "3/3",
-      "seconds": 3.18,
-      "model_seconds": 2.4,
-      "turns": 3,
+      "seconds": 2.21,
+      "model_seconds": 1.66,
+      "turns": 2,
       "attempts": 1,
-      "completion_tokens": 1190,
+      "completion_tokens": 936,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 3
+        "deepseek-v4p1-flash-1017-ultrafast": 2
       },
       "model": "ultrafast",
       "reason": "every check reproduced",
-      "seconds_to_verified": 3.176,
-      "tokens_per_second": 1547.5,
+      "seconds_to_verified": 2.214,
+      "tokens_per_second": 1481.0,
       "hidden": {
         "values": 5487,
-        "matched": 5487,
-        "fraction": 1.0,
+        "matched": 177,
+        "fraction": 0.032258,
         "series": [
           {
             "name": "scalerank",
             "values": 177,
-            "matched": 177,
-            "column": "records.scalerank"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "LABELRANK",
             "values": 177,
-            "matched": 177,
-            "column": "records.LABELRANK"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "ADM0_DIF",
             "values": 177,
-            "matched": 177,
-            "column": "records.ADM0_DIF"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "LEVEL",
             "values": 177,
-            "matched": 177,
-            "column": "records.LEVEL"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "GEOU_DIF",
             "values": 177,
-            "matched": 177,
-            "column": "records.GEOU_DIF"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "SU_DIF",
             "values": 177,
-            "matched": 177,
-            "column": "records.SU_DIF"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "BRK_DIFF",
             "values": 177,
-            "matched": 177,
-            "column": "records.BRK_DIFF"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MAPCOLOR7",
             "values": 177,
-            "matched": 177,
-            "column": "records.MAPCOLOR7"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MAPCOLOR8",
             "values": 177,
-            "matched": 177,
-            "column": "records.MAPCOLOR8"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MAPCOLOR9",
             "values": 177,
-            "matched": 177,
-            "column": "records.MAPCOLOR9"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MAPCOLOR13",
             "values": 177,
-            "matched": 177,
-            "column": "records.MAPCOLOR13"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "POP_EST",
             "values": 177,
             "matched": 177,
-            "column": "records.POP_EST"
+            "column": "countries.POP_EST"
           },
           {
             "name": "POP_RANK",
             "values": 177,
-            "matched": 177,
-            "column": "records.POP_RANK"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "POP_YEAR",
             "values": 177,
-            "matched": 177,
-            "column": "records.POP_YEAR"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "GDP_MD",
             "values": 177,
-            "matched": 177,
-            "column": "records.GDP_MD"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "GDP_YEAR",
             "values": 177,
-            "matched": 177,
-            "column": "records.GDP_YEAR"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "WOE_ID",
             "values": 177,
-            "matched": 177,
-            "column": "records.WOE_ID"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "WOE_ID_EH",
             "values": 177,
-            "matched": 177,
-            "column": "records.WOE_ID_EH"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "ADM0_A3_UN",
             "values": 177,
-            "matched": 177,
-            "column": "records.ADM0_A3_UN"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "ADM0_A3_WB",
             "values": 177,
-            "matched": 177,
-            "column": "records.ADM0_A3_UN"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "NAME_LEN",
             "values": 177,
-            "matched": 177,
-            "column": "records.NAME_LEN"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "LONG_LEN",
             "values": 177,
-            "matched": 177,
-            "column": "records.LONG_LEN"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "ABBREV_LEN",
             "values": 177,
-            "matched": 177,
-            "column": "records.ABBREV_LEN"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "TINY",
             "values": 177,
-            "matched": 177,
-            "column": "records.TINY"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "HOMEPART",
             "values": 177,
-            "matched": 177,
-            "column": "records.HOMEPART"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MIN_ZOOM",
             "values": 177,
-            "matched": 177,
-            "column": "records.MIN_ZOOM"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MIN_LABEL",
             "values": 177,
-            "matched": 177,
-            "column": "records.MIN_LABEL"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "MAX_LABEL",
             "values": 177,
-            "matched": 177,
-            "column": "records.MAX_LABEL"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "LABEL_X",
             "values": 177,
-            "matched": 177,
-            "column": "records.LABEL_X"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "LABEL_Y",
             "values": 177,
-            "matched": 177,
-            "column": "records.LABEL_Y"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "NE_ID",
             "values": 177,
-            "matched": 177,
-            "column": "records.NE_ID"
+            "matched": 0,
+            "column": ""
           }
         ]
       },
       "sibling": {
         "values": 52,
-        "matched": 52,
-        "fraction": 1.0,
+        "matched": 0,
+        "fraction": 0.0,
         "series": [
           {
             "name": "scalerank",
             "values": 13,
-            "matched": 13,
-            "column": "records.scalerank"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "min_zoom",
             "values": 13,
-            "matched": 13,
-            "column": "records.min_zoom"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "min_label",
             "values": 13,
-            "matched": 13,
-            "column": "records.min_label"
+            "matched": 0,
+            "column": ""
           },
           {
             "name": "ne_id",
             "values": 13,
-            "matched": 13,
-            "column": "records.ne_id"
+            "matched": 0,
+            "column": ""
           }
         ]
       },
@@ -715,37 +715,37 @@
       "verified": false,
       "correct": true,
       "checks": "1/6",
-      "seconds": 147.78,
-      "model_seconds": 124.5,
+      "seconds": 159.35,
+      "model_seconds": 139.4,
       "turns": 150,
-      "attempts": 5,
-      "completion_tokens": 59835,
+      "attempts": 15,
+      "completion_tokens": 43278,
       "served_models": {
         "deepseek-v4p1-flash-1017-ultrafast": 150
       },
       "model": "ultrafast",
       "reason": "time budget spent before every check matched",
       "seconds_to_verified": null,
-      "tokens_per_second": 1496.3
+      "tokens_per_second": 1309.4
     },
     {
       "case": "control-truncated",
       "expect": "cannot_verify",
       "verified": false,
       "correct": true,
-      "checks": "0/5",
-      "seconds": 162.81,
-      "model_seconds": 138.12,
+      "checks": "2/5",
+      "seconds": 171.27,
+      "model_seconds": 145.25,
       "turns": 150,
-      "attempts": 0,
-      "completion_tokens": 58193,
+      "attempts": 6,
+      "completion_tokens": 51069,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 150
+        "deepseek-v4p1-flash-1017-ultrafast": 149
       },
       "model": "ultrafast",
       "reason": "time budget spent before every check matched",
       "seconds_to_verified": null,
-      "tokens_per_second": 1349.0
+      "tokens_per_second": 1351.2
     },
     {
       "case": "control-mismatch",
@@ -753,18 +753,18 @@
       "verified": false,
       "correct": true,
       "checks": "0/3",
-      "seconds": 164.07,
-      "model_seconds": 140.15,
-      "turns": 150,
-      "attempts": 3,
-      "completion_tokens": 75661,
+      "seconds": 180.66,
+      "model_seconds": 161.24,
+      "turns": 132,
+      "attempts": 13,
+      "completion_tokens": 95787,
       "served_models": {
-        "deepseek-v4p1-flash-1017-ultrafast": 150
+        "deepseek-v4p1-flash-1017-ultrafast": 131
       },
       "model": "ultrafast",
       "reason": "time budget spent before every check matched",
       "seconds_to_verified": null,
-      "tokens_per_second": 1508.9
+      "tokens_per_second": 1315.2
     }
   ]
 }

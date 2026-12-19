@@ -1,27 +1,21 @@
 import struct
 
 def read(data: bytes) -> dict:
-    def u16(off):
-        s = data[off:off+400]
-        try:
-            return s.decode("utf-16le").split("\x00")[0]
-        except Exception:
-            return ""
-    method = u16(0xa0f)
-    instrument = u16(0xc12)
-    n = (0x156a8 - 0x8100) // 8
-    raw = struct.unpack_from("<%dd" % n, data, 0x8100)
-    # scale factor stored in header near 0x110
-    sc = struct.unpack_from("<d", data, 0x110)[0]
-    # time step: derive from header doubles
-    step = struct.unpack_from("<d", data, 0x120)[0]
-    rows = []
-    for i, v in enumerate(raw):
-        rows.append([round(i * step, 6), round(v * sc, 3)])
+    vals = []
+    off = 0x1800
+    while off + 8 <= len(data):
+        vals.append(struct.unpack_from("<d", data, off)[0])
+        off += 8
+    n = len(vals)
+    start = struct.unpack_from(">f", data, 0x11a)[0] / 60000.0
+    end = struct.unpack_from(">f", data, 0x11e)[0] / 60000.0
+    step = (end - start) / (n - 1) if n > 1 else 0.0
+    scale = struct.unpack_from(">d", data, 0x127c)[0]
+    rows = [[start + i * step, vals[i] * scale] for i in range(n)]
+    method = data[0xa0f:0xa0f+80].decode("utf-16le", "ignore").split("\x00")[0]
+    instr = data[0xc12:0xc12+40].decode("utf-16le", "ignore").split("\x00")[0]
     return {
-        "fields": {"method": method, "instrument": instrument,
-                   "scale": sc, "time_step_min": step},
+        "fields": {"method": method, "instrument": instr, "start_min": start, "end_min": end, "n": n, "scale": scale},
         "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
-        "spans": [[0xa0f, 0xa0f+80, "method"], [0xc12, 0xc12+40, "instrument"],
-                  [0x8100, 0x156a8, "signal"]],
+        "spans": [[0, 0x1800, "header"], [0x1800, len(data), "samples"]],
     }

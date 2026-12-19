@@ -3,27 +3,20 @@ import struct
 def read(data: bytes) -> dict:
     n = len(data) // 3 * 2
     vals = []
-    i = 0
-    while len(vals) < n:
-        b0 = data[i]; b1 = data[i+1]; b2 = data[i+2]
-        vals.append(b0 | ((b1 & 0x0f) << 8))
-        vals.append(b2 | ((b1 & 0xf0) << 4))
-        i += 3
-    L0 = vals[0::2]
-    L1 = vals[1::2]
+    for i in range(0, len(data) - 2, 3):
+        b0, b1, b2 = data[i], data[i+1], data[i+2]
+        vals.append(((b1 & 0x0f) << 8) | b0)
+        vals.append(((b1 & 0xf0) << 4) | b2)
+    lead0 = vals[0::2]
+    lead1 = vals[1::2]
     fs = 360.0
-    scale = 0.005
-    offset = -5.12
+    a, b = 0.005, -5.12
     rows = []
-    for k in range(len(L0)):
-        t = k / fs
-        rows.append([round(t, 6), round((L0[k] - 1024) * scale, 4),
-                     round((L1[k] - 1024) * scale, 4)])
+    for k in range(len(lead0)):
+        rows.append([k / fs, lead0[k] * a + b, lead1[k] * a + b])
     return {
-        "fields": {"sample_rate_hz": fs, "scale_mv": scale,
-                   "offset_mv": offset, "n_samples": len(L0),
-                   "lead0": "MLII", "lead1": "MLI"},
-        "tables": {"signal": {"columns": ["time_s", "MLII_mV", "MLI_mV"],
-                              "rows": rows}},
+        "fields": {"sample_rate_hz": fs, "scale_mv": a, "offset_mv": b,
+                   "leads": "MLII,MLII2", "n_samples": len(lead0)},
+        "tables": {"signal": {"columns": ["time_s", "mlii_mv", "lead2_mv"], "rows": rows}},
         "spans": [[0, len(data), "packed12 interleaved 2-lead samples"]],
     }

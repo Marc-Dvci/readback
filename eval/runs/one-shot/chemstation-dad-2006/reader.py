@@ -1,81 +1,81 @@
-import struct, re
+import struct
 
 def _cstr(b, off, n):
-    s = b[off:off+n].split(b"\x00")[0]
-    try:
-        return s.decode("ascii", "replace")
-    except Exception:
-        return ""
+    raw = b[off:off+n]
+    z = raw.find(b"\x00")
+    if z >= 0:
+        raw = raw[:z]
+    return raw.decode("latin-1", "replace").strip()
+
+def _decode_signal(data):
+    vals = []
+    pos = 0x400
+    end = len(data)
+    prev = 0
+    while pos < end:
+        if data[pos] != 0x10:
+            break
+        if pos + 1 >= end:
+            break
+        count = data[pos + 1]
+        pos += 2
+        for _ in range(count):
+            if pos + 2 > end:
+                break
+            step = struct.unpack_from(">h", data, pos)[0]
+            pos += 2
+            if step == -32768:
+                if pos + 4 > end:
+                    break
+                prev = struct.unpack_from(">i", data, pos)[0]
+                pos += 4
+            else:
+                prev += step
+            vals.append(prev)
+    return vals
 
 def read(data: bytes) -> dict:
     fields = {}
-    # --- text header ---
-    fields["magic"] = _cstr(data, 0x04, 16)
-    fields["sample"] = _cstr(data, 0x94, 16)
-    fields["date"] = _cstr(data, 0xb2, 24)
-    fields["instrument"] = _cstr(data, 0xd0, 8)
-    fields["method"] = _cstr(data, 0xe4, 16)
-    fields["software"] = _cstr(data, 0x142, 24)
-    fields["version"] = _cstr(data, 0x163, 8)
-    fields["revision"] = _cstr(data, 0x195, 24)
-    fields["signal_name"] = _cstr(data, 0x254, 40)
+    fields["method"] = _cstr(data, 0xe5, 20)
+    fields["date"] = _cstr(data, 0xb3, 20)
+    fields["sample"] = _cstr(data, 0x95, 20)
+    fields["instrument"] = _cstr(data, 0xd1, 10)
+    fields["software"] = _cstr(data, 0x143, 20)
+    fields["version"] = _cstr(data, 0x164, 10)
+    fields["revision"] = _cstr(data, 0x196, 24)
+    fields["signal_desc"] = _cstr(data, 0x255, 40)
 
-    # wavelength from signal name "DAD A, Sig=254,10 Ref=off"
-    m = re.search(r"Sig=(\d+)", fields["signal_name"])
-    if m:
-        fields["wavelength"] = int(m.group(1))
+    # wavelength: 254 stored as int16le at 0x60f
+    fields["wavelength"] = struct.unpack_from("<h", data, 0x60f)[0]
 
-    # --- data section ---
-    # data region begins at 0x400; samples are int16le starting at 0x404
-    data_start = 0x404
-    data_end = len(data)
-    n = (data_end - data_start) // 2
-    raw = list(struct.unpack_from("<%dh" % n, data, data_start))
+    raw = _decode_signal(data)
+    n = len(raw)
+    fields["n_points"] = n
 
-    # header min/max of the signal (stored as doubles near 0x100 if present)
-    # fall back to raw scaling
-    ymin = ymax = None
-    for off in (0x100, 0x108, 0x110, 0x118):
-        try:
-            v = struct.unpack_from("<d", data, off)[0]
-            if -1e6 < v < 1e6 and v == v:
-                if ymin is None:
-                    ymin = v
-                elif ymax is None:
-                    ymax = v
-        except Exception:
-            pass
-
-    # time axis: run length in minutes from header (0x100 area) else derive
-    t_start = 0.0
-    t_end = None
-    for off in (0x120, 0x128, 0x130, 0x138):
+    # signal scale: raw counts -> mAU (0.001)
+    scale = 0.001
+    # time axis: infer interval from header if possible, else default
+    # ChemStation stores sampling interval (min) as float at 0x00f8? try several
+    interval = None
+    for off in (0x00f8, 0x00fc, 0x0100, 0x0104, 0x0108, 0x010c):
         try:
             v = struct.unpack_from("<f", data, off)[0]
-            if 0.0 < v < 1e4 and v == v:
-                t_end = v
-                break
         except Exception:
-            pass
-    if t_end is None:
-        t_end = 8.0
-
-    # scale raw counts to signal units
-    if ymin is not None and ymax is not None and ymax != ymin:
-        lo, hi = ymin, ymax
-    else:
-        lo, hi = float(min(raw)), float(max(raw))
-    span = hi - lo if hi != lo else 1.0
+            continue
+        if 0.0001 < v < 1.0:
+            interval = v
+            break
+    if interval is None:
+        # fallback: assume run spans ~8.1 min over n points
+        interval = 8.1 / max(n - 1, 1)
+    fields["interval_min"] = interval
 
     rows = []
     for i, r in enumerate(raw):
-        t = t_start + (t_end - t_start) * (i / max(1, n - 1))
-        y = lo + (r - min(raw)) / (max(raw) - min(raw) or 1) * span
-        rows.append([round(t, 4), round(y, 4)])
+        rows.append([i * interval, r * scale])
 
     return {
         "fields": fields,
         "tables": {"signal": {"columns": ["time_min", "value"], "rows": rows}},
-        "spans": [[0, 0x400, "header"], [0x400, data_start, "data header"],
-                  [data_start, data_end, "samples int16le"]],
+        "spans": [[0, 0x400, "header"], [0x400, len(data), "delta-coded signal"]],
     }

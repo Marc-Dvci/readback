@@ -1,33 +1,30 @@
 import struct
 
 def read(data: bytes) -> dict:
+    def i(o): return struct.unpack_from("<i", data, o)[0]
+    def f(o): return struct.unpack_from("<f", data, o)[0]
     fields = {}
-    i = data.find(b"0111 continuous ramp")
-    if i >= 0:
-        j = i
-        while j > 0 and 32 <= data[j-1] < 127: j -= 1
-        k = i
-        while k < len(data) and 32 <= data[k] < 127: k += 1
-        fields["protocol"] = data[j:k].decode("latin1")
-    rate = float(struct.unpack_from("<i", data, 0x216)[0])
+    fields["file_version"] = "%d.%d.%d.%d" % struct.unpack_from("<4B", data, 4)
+    fields["num_samples"] = i(0x6a)
+    try:
+        s = data[0x142c:0x14b0].split(b"\x00")
+        fields["creator"] = s[0].decode("latin1")
+        fields["protocol"] = s[1].decode("latin1")
+    except Exception:
+        pass
+    rate = float(i(0x25e))
     fields["sample_rate_hz"] = rate
-    a = 0x400
-    iscale = struct.unpack_from("<f", data, a+0x14)[0]
-    ioffset = struct.unpack_from("<f", data, a+0x18)[0]
-    sgain = struct.unpack_from("<f", data, a+0x1c)[0]
-    soffset = struct.unpack_from("<f", data, a+0x20)[0]
-    tgain = struct.unpack_from("<f", data, a+0x24)[0]
-    fields["instrument_scale"] = iscale
-    fields["signal_gain"] = sgain
-    fields["signal_offset"] = soffset
-    fields["telegraph_gain"] = tgain
-    start = 0x1a00
-    n = struct.unpack_from("<q", data, 0xf4)[0]
-    n = min(n, (len(data)-start)//2)
-    gain = iscale * sgain * tgain
-    off = ioffset - soffset
-    vals = struct.unpack_from("<%dh" % n, data, start)
-    rows = [[i/rate, v*gain + off] for i, v in enumerate(vals)]
+    # ABF2: fSignalGain / fSignalOffset in the protocol section
+    gain = f(0x2c)
+    offset = f(0x30)
+    fields["signal_gain"] = gain
+    fields["signal_offset"] = offset
+    dptr = 0x7500
+    n = (len(data) - dptr) // 2
+    rows = []
+    for k in range(n):
+        v = struct.unpack_from("<h", data, dptr + 2 * k)[0]
+        rows.append([k / rate, v * gain + offset])
     return {"fields": fields,
-            "tables": {"signal": {"columns": ["time_s","value_mV"], "rows": rows}},
-            "spans": [[0,0x14c,"header"],[a,a+128,"adc"],[start,start+2*n,"samples"]]}
+            "tables": {"signal": {"columns": ["time_s", "value"], "rows": rows}},
+            "spans": [[0, 0x200, "header"], [dptr, dptr + 2 * n, "samples"]]}
